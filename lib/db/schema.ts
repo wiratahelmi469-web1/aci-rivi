@@ -8,8 +8,68 @@ export const users = pgTable("users", {
   nomorWhatsApp: text("nomor_whatsapp").notNull().default(""),
   passwordHash: text("password_hash").notNull(),
   role: text("role").notNull().default("customer"),
+  sessionVersion: integer("session_version").notNull().default(0),
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
+
+export const passwordResetTokens = pgTable(
+  "password_reset_tokens",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    tokenHash: text("token_hash").notNull(),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    usedAt: timestamp("used_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+  },
+  (table) => [
+    uniqueIndex("password_reset_tokens_hash_uq").on(table.tokenHash),
+    index("password_reset_tokens_user_used_idx").on(table.userId, table.usedAt),
+  ]
+);
+
+export const passwordResetRateLimits = pgTable(
+  "password_reset_rate_limits",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    scope: text("scope").notNull(),
+    keyHash: text("key_hash").notNull(),
+    windowStartedAt: timestamp("window_started_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+    attemptCount: integer("attempt_count").notNull().default(0),
+  },
+  (table) => [
+    uniqueIndex("password_reset_rate_limits_scope_key_uq").on(
+      table.scope,
+      table.keyHash
+    ),
+  ]
+);
+
+export const passwordResetAudit = pgTable(
+  "password_reset_audit",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    targetUserId: uuid("target_user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    staffSessionId: text("staff_session_id").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+  },
+  (table) => [
+    index("password_reset_audit_target_created_idx").on(
+      table.targetUserId,
+      table.createdAt
+    ),
+  ]
+);
 
 export const chatConversations = pgTable("chat_conversations", {
   id: uuid("id").defaultRandom().primaryKey(),
@@ -17,6 +77,12 @@ export const chatConversations = pgTable("chat_conversations", {
     .notNull()
     .references(() => users.id, { onDelete: "cascade" })
     .unique(),
+  customerLastReadAt: timestamp("customer_last_read_at", { withTimezone: true })
+    .defaultNow()
+    .notNull(),
+  staffLastReadAt: timestamp("staff_last_read_at", { withTimezone: true })
+    .defaultNow()
+    .notNull(),
   createdAt: timestamp("created_at", { withTimezone: true })
     .defaultNow()
     .notNull(),
@@ -41,6 +107,11 @@ export const chatMessages = pgTable(
   (table) => [
     index("chat_messages_conversation_created_idx").on(
       table.conversationId,
+      table.createdAt
+    ),
+    index("chat_messages_unread_idx").on(
+      table.conversationId,
+      table.senderType,
       table.createdAt
     ),
   ]

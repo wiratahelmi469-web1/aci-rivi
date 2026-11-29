@@ -5,6 +5,8 @@ import { useRouter } from 'next/navigation';
 import { MessageCircle, X } from 'lucide-react';
 import { createPortal } from 'react-dom';
 import { useCustomerAuth } from '@/components/AuthProvider';
+import { useNotifications } from '@/components/NotificationProvider';
+import { NotificationBadge } from '@/components/NotificationBadge';
 import { ChatMessageThread } from '@/components/ChatMessageThread';
 import type { ChatMessage } from '@/lib/types';
 
@@ -23,6 +25,7 @@ export function CustomerChatWidget({
 }: CustomerChatWidgetProps) {
   const router = useRouter();
   const { user } = useCustomerAuth();
+  const { chat: unreadChatCount, refreshNotifications } = useNotifications();
   const [open, setOpen] = useState(false);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [error, setError] = useState('');
@@ -37,7 +40,8 @@ export function CustomerChatWidget({
       throw new Error(data.error || 'Gagal memuat chat.');
     }
     setMessages(data.messages);
-  }, []);
+    await refreshNotifications();
+  }, [refreshNotifications]);
 
   useEffect(() => {
     if (!open || !user) return;
@@ -124,17 +128,20 @@ export function CustomerChatWidget({
               }`
         }
       >
-        {chatOpen ? (
-          <X
-            className={isDesktop ? 'h-4 w-4' : 'h-5 w-5'}
-            aria-hidden="true"
-          />
-        ) : (
-          <MessageCircle
-            className={isDesktop ? 'h-4 w-4' : 'h-5 w-5'}
-            aria-hidden="true"
-          />
-        )}
+        <span className="relative inline-flex">
+          {chatOpen ? (
+            <X
+              className={isDesktop ? 'h-4 w-4' : 'h-5 w-5'}
+              aria-hidden="true"
+            />
+          ) : (
+            <MessageCircle
+              className={isDesktop ? 'h-4 w-4' : 'h-5 w-5'}
+              aria-hidden="true"
+            />
+          )}
+          {user && !chatOpen && <NotificationBadge count={unreadChatCount} />}
+        </span>
         <span>Chat</span>
       </button>
 

@@ -4,7 +4,7 @@ import { Suspense, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { signIn } from 'next-auth/react';
-import { ArrowLeft, Eye, EyeOff, Info, Loader2 } from 'lucide-react';
+import { ArrowLeft, Eye, EyeOff, Loader2 } from 'lucide-react';
 import { AuthBrandPanel } from '@/components/AuthBrandPanel';
 import { useCustomerAuth } from '@/components/AuthProvider';
 import { CustomerHeader } from '@/components/CustomerHeader';
@@ -21,13 +21,18 @@ function MasukContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const nextPath = sanitizeNextPath(searchParams.get('next'));
+  const passwordResetComplete = searchParams.get('reset') === 'success';
   const { user, authReady } = useCustomerAuth();
 
-  const [mode, setMode] = useState<'login' | 'reset'>('login');
+  const [mode, setMode] = useState<'login' | 'reset'>(() =>
+    searchParams.get('mode') === 'reset' ? 'reset' : 'login'
+  );
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [resetSent, setResetSent] = useState(false);
+  const [showResetHelp, setShowResetHelp] = useState(false);
   const [formError, setFormError] = useState('');
   const [fieldErrors, setFieldErrors] = useState<{
     email?: string;
@@ -91,9 +96,32 @@ function MasukContent() {
       return;
     }
     setFieldErrors({});
-    setFormError(
-      'Fitur reset kata sandi otomatis belum tersedia. Silakan hubungi pegawai/admin Aci Rivi untuk bantuan reset akun.'
-    );
+    setFormError('');
+    setIsSubmitting(true);
+
+    try {
+      const response = await fetch('/api/password-reset/request', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-Requested-With': 'XMLHttpRequest',
+        },
+        body: JSON.stringify({ email: email.trim() }),
+      });
+      const data = (await response.json().catch(() => ({}))) as {
+        message?: string;
+        error?: string;
+      };
+      if (!response.ok) {
+        setFormError(data.error || 'Permintaan reset gagal. Coba lagi.');
+        return;
+      }
+      setResetSent(true);
+    } catch {
+      setFormError('Tidak dapat terhubung ke server. Coba lagi.');
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   const daftarHref =
@@ -114,6 +142,16 @@ function MasukContent() {
               <p className="mt-1 text-sm text-stone-600">
                 Masuk dengan akunmu untuk memesan seblak Aci Rivi.
               </p>
+
+              {passwordResetComplete && (
+                <p
+                  role="status"
+                  className="mt-4 rounded-xl border border-green-200 bg-green-50 px-3.5 py-3 text-sm font-semibold text-green-800"
+                >
+                  Kata sandi berhasil diatur ulang. Silakan masuk dengan kata
+                  sandi baru.
+                </p>
+              )}
 
               <form
                 onSubmit={handleLoginSubmit}
@@ -265,6 +303,8 @@ function MasukContent() {
                   setMode('login');
                   setFormError('');
                   setFieldErrors({});
+                  setResetSent(false);
+                  setShowResetHelp(false);
                 }}
                 className="inline-flex min-h-[40px] items-center gap-1.5 text-sm font-semibold text-stone-600 hover:text-red-600"
               >
@@ -279,18 +319,20 @@ function MasukContent() {
                 Masukkan email akunmu untuk menerima tautan reset kata sandi.
               </p>
 
+              {resetSent && (
+                <p
+                  role="status"
+                  className="mt-4 rounded-xl border border-green-200 bg-green-50 px-3.5 py-3 text-sm font-semibold text-green-800"
+                >
+                  Jika email terdaftar, tautan reset telah dikirim.
+                </p>
+              )}
+
               <form
                 onSubmit={handleResetSubmit}
                 suppressHydrationWarning
                 className="mt-6 space-y-4"
               >
-                <div className="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-3 text-sm text-amber-900">
-                  <Info className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-                  <p>
-                    Reset kata sandi otomatis lewat email belum tersedia setelah migrasi akun. Hubungi pegawai/admin Aci Rivi untuk bantuan reset.
-                  </p>
-                </div>
-
                 <div>
                   <label
                     htmlFor="reset-email"
@@ -306,6 +348,7 @@ function MasukContent() {
                     suppressHydrationWarning
                     onChange={(e) => {
                       setEmail(e.target.value);
+                      setResetSent(false);
                       if (fieldErrors.email) {
                         setFieldErrors((p) => ({ ...p, email: undefined }));
                       }
@@ -335,11 +378,36 @@ function MasukContent() {
 
                 <button
                   type="submit"
+                  disabled={isSubmitting}
                   suppressHydrationWarning
-                  className="flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-red-600 px-6 text-base font-bold text-white transition-colors hover:bg-red-700"
+                  className="flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-red-600 px-6 text-base font-bold text-white transition-colors hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-60"
                 >
-                  <span>Butuh Bantuan Reset</span>
+                  {isSubmitting && (
+                    <Loader2
+                      className="h-4 w-4 animate-spin motion-reduce:animate-none"
+                      aria-hidden="true"
+                    />
+                  )}
+                  <span>{isSubmitting ? 'Mengirim...' : 'Kirim Tautan Reset'}</span>
                 </button>
+
+                <div className="border-t border-stone-100 pt-4">
+                  <button
+                    type="button"
+                    onClick={() => setShowResetHelp((current) => !current)}
+                    aria-expanded={showResetHelp}
+                    className="text-sm font-semibold text-red-600 hover:underline"
+                  >
+                    Butuh Bantuan Reset
+                  </button>
+                  {showResetHelp && (
+                    <p className="mt-2 text-sm leading-relaxed text-stone-600">
+                      Jika email tidak masuk, hubungi pegawai Aci Rivi melalui
+                      kanal resmi toko dan minta tautan reset. Pegawai dapat
+                      membuat tautan sekali pakai dari menu bantuan reset.
+                    </p>
+                  )}
+                </div>
               </form>
             </>
           )}

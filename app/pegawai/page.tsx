@@ -10,6 +10,9 @@ import {
   PlusCircle,
   QrCode,
 } from 'lucide-react';
+import { NotificationBadge } from '@/components/NotificationBadge';
+import { useNotifications } from '@/components/NotificationProvider';
+import { StaffPasswordResetPanel } from '@/components/staff/StaffPasswordResetPanel';
 import {
   getPendingPaymentOrders,
   getStaffOrders,
@@ -17,6 +20,7 @@ import {
 } from '@/lib/storage';
 
 export default function PegawaiHomePage() {
+  const { pesanan: unreadOrders } = useNotifications();
   const [activeOrderCount, setActiveOrderCount] = useState(0);
   const [pendingPaymentCount, setPendingPaymentCount] = useState(0);
 
@@ -55,8 +59,12 @@ export default function PegawaiHomePage() {
           className="flex min-h-[148px] flex-col justify-between rounded-3xl bg-gradient-to-br from-red-600 to-orange-600 p-6 text-white shadow-sm transition-transform hover:scale-[1.01] active:scale-[0.99]"
         >
           <div className="flex w-full items-center justify-between">
-            <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-white/20">
+            <div className="relative flex h-12 w-12 items-center justify-center rounded-2xl bg-white/20">
               <ClipboardList className="h-6 w-6" aria-hidden="true" />
+              <NotificationBadge
+                count={unreadOrders}
+                ariaLabel={`${unreadOrders} pesanan baru belum diproses`}
+              />
             </div>
             <span className="font-mono text-sm font-bold text-orange-50 tabular-nums">
               {activeOrderCount} aktif
@@ -165,6 +173,7 @@ export default function PegawaiHomePage() {
           </div>
         </Link>
       </div>
+      <StaffPasswordResetPanel />
     </div>
   );
 }

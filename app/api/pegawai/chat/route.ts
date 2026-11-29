@@ -49,6 +49,11 @@ export async function GET(req: NextRequest) {
         return NextResponse.json({ error: 'Percakapan tidak ditemukan.' }, { status: 404 });
       }
 
+      await db
+        .update(chatConversations)
+        .set({ staffLastReadAt: sql`now()` })
+        .where(eq(chatConversations.id, conversation.id));
+
       return NextResponse.json(
         { messages: await getMessages(conversation.id) },
         { headers: { 'Cache-Control': 'no-store' } }
@@ -63,6 +68,13 @@ export async function GET(req: NextRequest) {
         customerEmail: users.email,
         customerWhatsApp: users.nomorWhatsApp,
         updatedAt: chatConversations.updatedAt,
+        unreadCount: sql<number>`(
+          SELECT count(*)::int
+          FROM ${chatMessages}
+          WHERE ${chatMessages.conversationId} = ${chatConversations.id}
+            AND ${chatMessages.senderType} = 'customer'
+            AND ${chatMessages.createdAt} > ${chatConversations.staffLastReadAt}
+        )`,
         lastMessage: sql<string | null>`(
           SELECT ${chatMessages.body}
           FROM ${chatMessages}

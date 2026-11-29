@@ -3,6 +3,7 @@ import localFont from 'next/font/local';
 import { AuthProvider } from '@/components/AuthProvider';
 import { CustomerOrderNotifier } from '@/components/CustomerOrderNotifier';
 import { CustomerBottomNav } from '@/components/CustomerBottomNav';
+import { NotificationProvider } from '@/components/NotificationProvider';
 import './globals.css';
 
 const plusJakarta = localFont({
@@ -66,8 +67,10 @@ export default function RootLayout({
         className="min-h-screen bg-[#F7F6F5] font-sans text-stone-900 antialiased selection:bg-orange-100 selection:text-orange-900"
       >
         <AuthProvider>
-          {children}
-          <CustomerBottomNav />
+          <NotificationProvider>
+            {children}
+            <CustomerBottomNav />
+          </NotificationProvider>
         </AuthProvider>
       </body>
     </html>

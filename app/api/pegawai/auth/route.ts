@@ -105,7 +105,7 @@ export async function POST(req: NextRequest) {
   }
 
   const expiresAt = Date.now() + SESSION_TTL_SECONDS * 1000;
-  const token = signToken(String(expiresAt));
+  const token = signToken(`${expiresAt}:${crypto.randomUUID()}`);
   const res = NextResponse.json({ authenticated: true });
   res.cookies.set(COOKIE_NAME, token, getCookieOptions(req, SESSION_TTL_SECONDS));
   return res;

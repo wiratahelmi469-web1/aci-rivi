@@ -21,13 +21,14 @@ export function verifyToken(token: string | undefined): boolean {
   if (!token) return false;
   const parts = token.split('.');
   if (parts.length !== 2) return false;
-  const [expStr, sig] = parts;
+  const [payload, sig] = parts;
+  const [expStr] = payload.split(':', 2);
   const exp = Number(expStr);
   if (!Number.isFinite(exp) || Date.now() > exp) return false;
 
   const expectedSig = crypto
     .createHmac('sha256', getSessionSecret())
-    .update(expStr)
+    .update(payload)
     .digest('hex');
 
   if (sig.length !== expectedSig.length) return false;
@@ -35,6 +36,13 @@ export function verifyToken(token: string | undefined): boolean {
     Buffer.from(sig, 'utf8'),
     Buffer.from(expectedSig, 'utf8')
   );
+}
+
+export function getStaffSessionId(token: string | undefined): string | null {
+  if (!token || !verifyToken(token)) return null;
+  const payload = token.split('.')[0];
+  const [, sessionId] = payload.split(':', 2);
+  return sessionId ?? null;
 }
 
 /** Mengembalikan response error jika bukan pegawai; null jika boleh lanjut. */

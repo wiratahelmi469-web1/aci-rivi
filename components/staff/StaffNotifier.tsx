@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
+import { updateNotificationTitle } from '@/lib/notification-title';
 import { BellRing, Volume2, VolumeX } from 'lucide-react';
 import {
   getPendingPaymentOrders,
@@ -140,12 +141,7 @@ export function StaffNotifier() {
 
   // Angka di judul tab
   useEffect(() => {
-    const strip = (t: string) => t.replace(/^\(\d+\)\s/, '');
-    const base = strip(document.title);
-    document.title = pendingCount > 0 ? `(${pendingCount}) ${base}` : base;
-    return () => {
-      document.title = strip(document.title);
-    };
+    updateNotificationTitle('orders', pendingCount);
   }, [pendingCount, pathname]);
 
   // Jaga layar tetap menyala selama suara aktif (jika perangkat mendukung)

@@ -34,15 +34,32 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
           name: user.name,
           email: user.email,
           role: user.role,
+          sessionVersion: user.sessionVersion,
         };
       },
     }),
   ],
   callbacks: {
-    jwt({ token, user }) {
+    async jwt({ token, user }) {
       if (user) {
         token.id = user.id;
         token.role = (user as { role?: string }).role ?? "customer";
+        token.sessionVersion =
+          (user as { sessionVersion?: number }).sessionVersion ?? 0;
+      }
+
+      const userId = typeof token.id === "string" ? token.id : null;
+      if (userId) {
+        const [account] = await db
+          .select({ sessionVersion: users.sessionVersion })
+          .from(users)
+          .where(eq(users.id, userId));
+        if (
+          !account ||
+          account.sessionVersion !== (token.sessionVersion ?? 0)
+        ) {
+          return null;
+        }
       }
       return token;
     },

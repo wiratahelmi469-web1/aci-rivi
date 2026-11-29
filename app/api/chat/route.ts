@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { asc, desc, eq } from 'drizzle-orm';
+import { desc, eq, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { auth } from '@/auth';
 import { db } from '@/lib/db';
@@ -14,7 +14,7 @@ const messageSchema = z.object({
 
 async function getCustomerId() {
   const session = await auth();
-  return session?.user?.id ?? null;
+  return session?.user?.role === 'customer' ? session.user.id : null;
 }
 
 export async function GET() {
@@ -36,6 +36,11 @@ export async function GET() {
         { headers: { 'Cache-Control': 'no-store' } }
       );
     }
+
+    await db
+      .update(chatConversations)
+      .set({ customerLastReadAt: sql`now()` })
+      .where(eq(chatConversations.id, conversation.id));
 
     const rows = await db
       .select({

@@ -5,6 +5,8 @@ import { ArrowLeft, MessageCircle, X } from 'lucide-react';
 import { ChatMessageThread } from '@/components/ChatMessageThread';
 import type { ChatMessage } from '@/lib/types';
 import { formatTanggalJamWib } from '@/lib/time';
+import { NotificationBadge } from '@/components/NotificationBadge';
+import { useNotifications } from '@/components/NotificationProvider';
 
 interface StaffConversation {
   id: string;
@@ -14,11 +16,13 @@ interface StaffConversation {
   customerWhatsApp: string | null;
   updatedAt: string;
   lastMessage: string | null;
+  unreadCount: number;
 }
 
 const STAFF_HEADERS = { 'X-Requested-With': 'XMLHttpRequest' };
 
 export function StaffChatWidget() {
+  const { chat: unreadChatCount, refreshNotifications } = useNotifications();
   const [open, setOpen] = useState(false);
   const [conversations, setConversations] = useState<StaffConversation[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -54,7 +58,8 @@ export function StaffChatWidget() {
       throw new Error(data.error || 'Gagal memuat pesan.');
     }
     setMessages(data.messages ?? []);
-  }, []);
+    await refreshNotifications();
+  }, [refreshNotifications]);
 
   useEffect(() => {
     if (!open) return;
@@ -200,8 +205,13 @@ export function StaffChatWidget() {
                         className="min-h-[76px] w-full px-4 py-3 text-left hover:bg-stone-50"
                       >
                         <div className="flex items-start justify-between gap-3">
-                          <span className="truncate text-sm font-bold text-stone-900">
+                          <span
+                            className={`relative min-w-0 flex-1 truncate text-sm font-bold text-stone-900 ${
+                              conversation.unreadCount > 0 ? 'pr-8' : ''
+                            }`}
+                          >
                             {conversation.customerName}
+                            <NotificationBadge count={conversation.unreadCount} />
                           </span>
                           <time className="shrink-0 text-xs text-stone-500">
                             {formatTanggalJamWib(conversation.updatedAt)}
@@ -233,11 +243,14 @@ export function StaffChatWidget() {
         aria-expanded={open}
         className="pointer-events-auto absolute right-0 bottom-0 flex h-14 w-14 items-center justify-center rounded-full bg-red-600 text-white shadow-lg transition-colors hover:bg-red-700"
       >
-        {open ? (
-          <X className="h-6 w-6" aria-hidden="true" />
-        ) : (
-          <MessageCircle className="h-6 w-6" aria-hidden="true" />
-        )}
+        <span className="relative inline-flex">
+          {open ? (
+            <X className="h-6 w-6" aria-hidden="true" />
+          ) : (
+            <MessageCircle className="h-6 w-6" aria-hidden="true" />
+          )}
+          {!open && <NotificationBadge count={unreadChatCount} />}
+        </span>
       </button>
     </div>
   );
