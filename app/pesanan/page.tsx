@@ -7,6 +7,7 @@ import { ChevronRight, ReceiptText } from 'lucide-react';
 import { useCustomerAuth } from '@/components/AuthProvider';
 import { CustomerHeader } from '@/components/CustomerHeader';
 import { ErrorRetryCard, OrderListSkeleton } from '@/components/Skeletons';
+import { LokasiAmbil } from '@/components/LokasiAmbil';
 import { ToppingImage } from '@/components/ToppingImage';
 import { getCustomerOrders, subscribeDataChanges } from '@/lib/storage';
 import { formatRupiah, formatTanggalJamWib } from '@/lib/time';
@@ -274,6 +275,11 @@ export default function PesananPage() {
                   <p className="mt-1 text-sm text-stone-500">
                     Pesanan baru akan muncul di bagian ini.
                   </p>
+                </div>
+              )}
+              {!ordersLoading && activeOrders.length > 0 && (
+                <div className="mt-5">
+                  <LokasiAmbil />
                 </div>
               )}
             </section>

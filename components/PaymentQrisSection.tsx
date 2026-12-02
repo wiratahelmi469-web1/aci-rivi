@@ -23,6 +23,7 @@ import {
   markOrderExpired,
   subscribeDataChanges,
 } from '@/lib/storage';
+import { LokasiAmbil } from '@/components/LokasiAmbil';
 import { formatRupiah } from '@/lib/time';
 import type { Order } from '@/lib/types';
 
@@ -167,52 +168,56 @@ export function PaymentQrisSection({ order }: PaymentQrisSectionProps) {
       )}
 
       {/* Total + sisa waktu */}
-      <section className="rounded-3xl border border-stone-200 bg-white p-5 sm:p-6 lg:p-7">
-        <div className="flex items-start justify-between gap-3">
-          <div>
-            <p className="text-xs font-medium text-stone-500">Total yang dibayar</p>
-            <p className="mt-0.5 font-mono text-4xl font-bold tracking-tight text-stone-900 tabular-nums">
-              {formatRupiah(order.totalHarga)}
-            </p>
-          </div>
-          {isCounting && (
-            <div className="text-right">
-              <p className="text-xs font-medium text-stone-500">Sisa waktu</p>
-              <p
-                className={`mt-0.5 inline-flex items-center gap-1 font-mono text-xl font-bold tabular-nums ${
-                  lowTime ? 'text-red-600' : 'text-stone-900'
-                }`}
-              >
-                <Clock className="h-4 w-4" aria-hidden="true" />
-                <span>{formatCountdown(remainingSeconds)}</span>
+      <div className="space-y-4">
+        <section className="rounded-3xl border border-stone-200 bg-white p-5 sm:p-6 lg:p-7">
+          <div className="flex items-start justify-between gap-3">
+            <div>
+              <p className="text-xs font-medium text-stone-500">Total yang dibayar</p>
+              <p className="mt-0.5 font-mono text-4xl font-bold tracking-tight text-stone-900 tabular-nums">
+                {formatRupiah(order.totalHarga)}
               </p>
             </div>
-          )}
-        </div>
-
-        {isCounting && (
-          <div
-            className="mt-4 h-1.5 overflow-hidden rounded-full bg-stone-100"
-            role="progressbar"
-            aria-label="Sisa waktu pembayaran"
-            aria-valuemin={0}
-            aria-valuemax={100}
-            aria-valuenow={Math.round(progress)}
-          >
-            <div
-              className={`h-full rounded-full transition-[width] duration-1000 ease-linear ${
-                lowTime ? 'bg-red-600' : 'bg-orange-500'
-              }`}
-              style={{ width: `${progress}%` }}
-            />
+            {isCounting && (
+              <div className="text-right">
+                <p className="text-xs font-medium text-stone-500">Sisa waktu</p>
+                <p
+                  className={`mt-0.5 inline-flex items-center gap-1 font-mono text-xl font-bold tabular-nums ${
+                    lowTime ? 'text-red-600' : 'text-stone-900'
+                  }`}
+                >
+                  <Clock className="h-4 w-4" aria-hidden="true" />
+                  <span>{formatCountdown(remainingSeconds)}</span>
+                </p>
+              </div>
+            )}
           </div>
-        )}
 
-        <p className="mt-3 text-sm text-stone-600">
-          Pesanan <span className="font-mono font-bold text-red-600">{order.nomorPesanan}</span>{' '}
-          atas nama {order.nama}, diambil pukul {order.waktuAmbil} WIB.
-        </p>
-      </section>
+          {isCounting && (
+            <div
+              className="mt-4 h-1.5 overflow-hidden rounded-full bg-stone-100"
+              role="progressbar"
+              aria-label="Sisa waktu pembayaran"
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-valuenow={Math.round(progress)}
+            >
+              <div
+                className={`h-full rounded-full transition-[width] duration-1000 ease-linear ${
+                  lowTime ? 'bg-red-600' : 'bg-orange-500'
+                }`}
+                style={{ width: `${progress}%` }}
+              />
+            </div>
+          )}
+
+          <p className="mt-3 text-sm text-stone-600">
+            Pesanan <span className="font-mono font-bold text-red-600">{order.nomorPesanan}</span>{' '}
+            atas nama {order.nama}, diambil pukul {order.waktuAmbil} WIB.
+          </p>
+        </section>
+
+        <LokasiAmbil />
+      </div>
 
       {/* QRIS */}
       <section className="rounded-3xl border border-stone-200 bg-white p-5 sm:p-6 lg:row-span-2 lg:p-7">

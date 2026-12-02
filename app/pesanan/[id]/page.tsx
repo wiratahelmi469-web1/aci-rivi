@@ -9,6 +9,7 @@ import { useCustomerAuth } from '@/components/AuthProvider';
 import { CustomerHeader } from '@/components/CustomerHeader';
 import { OrderStatusTracker } from '@/components/OrderStatusTracker';
 import { PaymentQrisSection } from '@/components/PaymentQrisSection';
+import { LokasiAmbil } from '@/components/LokasiAmbil';
 import { ErrorRetryCard, OrderDetailSkeleton } from '@/components/Skeletons';
 import { getOrderById, subscribeDataChanges } from '@/lib/storage';
 import { formatRupiah } from '@/lib/time';
@@ -121,54 +122,57 @@ function PesananDetailContent() {
           order.statusBayar === 'Ditolak' ? (
           <PaymentQrisSection order={order} />
         ) : order.statusBayar === 'Menunggu Konfirmasi' ? (
-          <div className="rounded-3xl border border-orange-200 bg-white p-6 text-center sm:p-8 lg:mx-auto lg:max-w-3xl lg:p-12">
-            <span className="inline-flex items-center gap-2 rounded-full bg-orange-50 px-3.5 py-1.5 text-sm font-bold text-orange-800">
-              <span className="relative flex h-2.5 w-2.5" aria-hidden="true">
-                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-orange-400 opacity-60 motion-reduce:animate-none" />
-                <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-orange-500" />
+          <div className="space-y-5 lg:mx-auto lg:max-w-3xl">
+            <div className="rounded-3xl border border-orange-200 bg-white p-6 text-center sm:p-8 lg:p-12">
+              <span className="inline-flex items-center gap-2 rounded-full bg-orange-50 px-3.5 py-1.5 text-sm font-bold text-orange-800">
+                <span className="relative flex h-2.5 w-2.5" aria-hidden="true">
+                  <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-orange-400 opacity-60 motion-reduce:animate-none" />
+                  <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-orange-500" />
+                </span>
+                Menunggu konfirmasi pegawai
               </span>
-              Menunggu konfirmasi pegawai
-            </span>
 
-            <p className="mt-5 font-mono text-4xl font-bold text-red-600 tabular-nums">
-              {order.nomorPesanan}
-            </p>
+              <p className="mt-5 font-mono text-4xl font-bold text-red-600 tabular-nums">
+                {order.nomorPesanan}
+              </p>
 
-            <h2 className="mt-3 text-xl font-bold text-stone-900">
-              Pembayaran sedang dicek
-            </h2>
-            <p className="mx-auto mt-2 max-w-sm text-sm leading-relaxed text-stone-600">
-              Biasanya hanya beberapa menit. Halaman ini berubah sendiri setelah
-              pembayaran{' '}
-              <strong className="font-mono text-stone-900">
-                {formatRupiah(order.totalHarga)}
-              </strong>{' '}
-              dikonfirmasi.
-            </p>
+              <h2 className="mt-3 text-xl font-bold text-stone-900">
+                Pembayaran sedang dicek
+              </h2>
+              <p className="mx-auto mt-2 max-w-sm text-sm leading-relaxed text-stone-600">
+                Biasanya hanya beberapa menit. Halaman ini berubah sendiri setelah
+                pembayaran{' '}
+                <strong className="font-mono text-stone-900">
+                  {formatRupiah(order.totalHarga)}
+                </strong>{' '}
+                dikonfirmasi.
+              </p>
 
-            {order.buktiBayar && (
-              <div className="mt-5 rounded-2xl border border-stone-200 bg-stone-50 p-3">
-                <p className="mb-2 text-xs font-medium text-stone-500">
-                  Bukti bayar yang kamu kirim
-                </p>
-                <Image
-                  src={order.buktiBayar}
-                  alt="Bukti bayar yang kamu kirim"
-                  width={1000}
-                  height={800}
-                  sizes="(max-width: 640px) 90vw, 700px"
-                  unoptimized
-                  className="mx-auto max-h-48 rounded-xl object-contain"
-                />
-              </div>
-            )}
+              {order.buktiBayar && (
+                <div className="mt-5 rounded-2xl border border-stone-200 bg-stone-50 p-3">
+                  <p className="mb-2 text-xs font-medium text-stone-500">
+                    Bukti bayar yang kamu kirim
+                  </p>
+                  <Image
+                    src={order.buktiBayar}
+                    alt="Bukti bayar yang kamu kirim"
+                    width={1000}
+                    height={800}
+                    sizes="(max-width: 640px) 90vw, 700px"
+                    unoptimized
+                    className="mx-auto max-h-48 rounded-xl object-contain"
+                  />
+                </div>
+              )}
 
-            <Link
-              href="/"
-              className="mt-6 inline-flex h-12 items-center justify-center rounded-xl border border-stone-300 bg-white px-6 text-sm font-bold text-stone-700 transition-colors hover:bg-stone-50 active:bg-stone-100"
-            >
-              Ke beranda
-            </Link>
+              <Link
+                href="/"
+                className="mt-6 inline-flex h-12 items-center justify-center rounded-xl border border-stone-300 bg-white px-6 text-sm font-bold text-stone-700 transition-colors hover:bg-stone-50 active:bg-stone-100"
+              >
+                Ke beranda
+              </Link>
+            </div>
+            <LokasiAmbil />
           </div>
         ) : order.statusBayar === 'Kedaluwarsa' ? (
           <div className="rounded-3xl border border-red-200 bg-white p-6 text-center sm:p-8 lg:mx-auto lg:max-w-3xl lg:p-12">
@@ -198,6 +202,11 @@ function PesananDetailContent() {
                 (order.sumber === 'Online' && order.statusPesanan === 'Baru')
               }
             />
+            {order.statusPesanan !== 'Selesai' && (
+              <div className="lg:col-span-2">
+                <LokasiAmbil />
+              </div>
+            )}
             <div className="text-center lg:col-span-2">
               <Link
                 href="/"
