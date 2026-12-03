@@ -20,7 +20,14 @@ const jetbrainsMono = localFont({
   display: 'swap',
 });
 
+const metadataBaseUrl =
+  process.env.APP_URL ??
+  (process.env.VERCEL_URL
+    ? `https://${process.env.VERCEL_URL}`
+    : 'http://localhost:3000');
+
 export const metadata: Metadata = {
+  metadataBase: new URL(metadataBaseUrl),
   title: 'Aci Rivi — Seblak Prasmanan',
   description:
     'Pesan seblak prasmanan Aci Rivi secara online: pilih topping sendiri, atur waktu pengambilan, bayar QRIS, dan pantau status pesanan.',

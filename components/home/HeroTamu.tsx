@@ -14,8 +14,19 @@ interface HeroTamuProps {
 export function HeroTamu({ initialOpen, statusText }: HeroTamuProps) {
   const status = useStatusToko({ open: initialOpen, text: statusText });
   return (
-    <section className="relative overflow-hidden rounded-[28px] bg-red-600 px-5 py-8 text-white shadow-sm sm:px-8 sm:py-10 lg:grid lg:min-h-[420px] lg:grid-cols-[1.1fr_0.9fr] lg:items-center lg:rounded-[36px] lg:px-14">
-      <div className="absolute -right-20 -bottom-24 h-64 w-64 rounded-full border-[32px] border-white/10 sm:h-80 sm:w-80" aria-hidden="true" />
+    <section className="relative isolate min-h-[480px] overflow-hidden rounded-[28px] bg-red-600 px-5 py-8 text-white shadow-sm sm:min-h-[460px] sm:px-8 sm:py-10 lg:flex lg:min-h-[420px] lg:items-center lg:rounded-[36px] lg:px-14">
+      <Image
+        src="/images/placeholder-seblak.png"
+        alt="Deretan topping seblak prasmanan Aci Rivi"
+        fill
+        priority
+        sizes="(max-width: 640px) calc(100vw - 2rem), (max-width: 1024px) calc(100vw - 3rem), 76rem"
+        className="z-0 object-cover object-[32%_50%] lg:object-[52%_40%]"
+      />
+      <div
+        className="absolute inset-0 z-[1] bg-red-800/[0.85] lg:bg-gradient-to-r lg:from-red-700/[0.96] lg:via-red-700/[0.96] lg:via-65% lg:to-red-600/[0.25]"
+        aria-hidden="true"
+      />
       <div className="relative z-10 max-w-2xl">
         <StatusToko status={status} inverted />
         <p className="mt-4 text-xs font-bold uppercase tracking-[0.18em] text-red-100">
@@ -43,21 +54,9 @@ export function HeroTamu({ initialOpen, statusText }: HeroTamuProps) {
             Lihat Topping
           </a>
         </div>
-        <p className="mt-5 text-xs font-medium text-red-100">
+        <p className="mt-5 text-xs font-medium text-white">
           Operasional setiap hari pukul {JAM_BUKA}:00–{JAM_TUTUP}:00 WIB
         </p>
-      </div>
-      <div className="relative z-10 mt-8 flex items-center justify-center lg:mt-0">
-        <div className="relative aspect-[4/3] w-full max-w-[500px] overflow-hidden rounded-3xl border border-white/25 bg-white/10 shadow-lg">
-          <Image
-            src="/images/placeholder-seblak.png"
-            alt="Slot foto seblak Aci Rivi"
-            fill
-            priority
-            sizes="(max-width: 1023px) calc(100vw - 56px), 40vw"
-            className="object-cover"
-          />
-        </div>
       </div>
     </section>
   );

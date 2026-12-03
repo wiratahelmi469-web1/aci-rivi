@@ -1,0 +1,2 @@
+ALTER TABLE toppings
+ADD COLUMN IF NOT EXISTS foto_version bigint NOT NULL DEFAULT 0;
