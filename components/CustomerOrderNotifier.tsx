@@ -9,6 +9,7 @@ import {
   isOrdersReady,
   subscribeDataChanges,
 } from '@/lib/storage';
+import { normalisasiStatusBayar } from '@/lib/payment-status';
 import type { Order } from '@/lib/types';
 
 type Tone = 'success' | 'info' | 'ready' | 'danger';
@@ -42,9 +43,10 @@ function writeMap(uid: string, map: Record<string, string>) {
 }
 
 function statusKey(order: Order): string {
-  return order.statusBayar === 'Lunas'
+  const paymentStatus = normalisasiStatusBayar(order);
+  return paymentStatus === 'lunas'
     ? `L:${order.statusPesanan}`
-    : `B:${order.statusBayar}`;
+    : `B:${paymentStatus}`;
 }
 
 function buildNotice(order: Order, key: string, prev: string): Notice | null {
@@ -75,7 +77,7 @@ function buildNotice(order: Order, key: string, prev: string): Notice | null {
         message: `Tunjukkan nomor ${order.nomorPesanan} ke kasir Aci Rivi.`,
         cta: 'Lihat nomor pesanan',
       };
-    case 'B:Ditolak':
+    case 'B:ditolak':
       return {
         ...base,
         tone: 'danger',

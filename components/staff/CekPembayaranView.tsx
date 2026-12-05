@@ -34,6 +34,7 @@ export function CekPembayaranView() {
   const [rejectingId, setRejectingId] = useState<string | null>(null);
   const [rejectReason, setRejectReason] = useState('');
   const [actionErrors, setActionErrors] = useState<Record<string, string>>({});
+  const [savingId, setSavingId] = useState<string | null>(null);
 
   const sync = useCallback(() => {
     try {
@@ -58,22 +59,38 @@ export function CekPembayaranView() {
   }, [sync]);
 
   const handleConfirm = async (order: Order) => {
+    if (savingId) return;
+    setSavingId(order.id);
     setActionErrors((prev) => ({ ...prev, [order.id]: '' }));
-    const res = await konfirmasiPembayaranPegawai(order.id);
-    if (!res.sukses) {
-      setActionErrors((prev) => ({ ...prev, [order.id]: res.pesan }));
+    try {
+      const res = await konfirmasiPembayaranPegawai(order.id);
+      if (!res.sukses) {
+        setActionErrors((prev) => ({ ...prev, [order.id]: res.pesan }));
+      }
+    } catch {
+      setActionErrors((prev) => ({ ...prev, [order.id]: 'Gagal menyimpan verifikasi. Coba lagi.' }));
+    } finally {
+      setSavingId(null);
     }
   };
 
   const handleRejectSubmit = async (orderId: string) => {
-    const res = await tolakPembayaranPegawai(orderId, rejectReason);
-    if (!res.sukses) {
-      setActionErrors((prev) => ({ ...prev, [orderId]: res.pesan }));
-      return;
+    if (savingId) return;
+    setSavingId(orderId);
+    try {
+      const res = await tolakPembayaranPegawai(orderId, rejectReason);
+      if (!res.sukses) {
+        setActionErrors((prev) => ({ ...prev, [orderId]: res.pesan }));
+        return;
+      }
+      setRejectingId(null);
+      setRejectReason('');
+      setActionErrors((prev) => ({ ...prev, [orderId]: '' }));
+    } catch {
+      setActionErrors((prev) => ({ ...prev, [orderId]: 'Gagal mengirim penolakan. Coba lagi.' }));
+    } finally {
+      setSavingId(null);
     }
-    setRejectingId(null);
-    setRejectReason('');
-    setActionErrors((prev) => ({ ...prev, [orderId]: '' }));
   };
 
   if (isLoading) {
@@ -104,8 +121,8 @@ export function CekPembayaranView() {
   return (
     <div className="space-y-4">
       <p className="text-sm text-stone-600">
-        Cocokkan nominal di bukti bayar dengan total pesanan sebelum menekan{' '}
-        <strong>Pembayaran Sesuai</strong>.
+        Cocokkan nominal di bukti dengan total pesanan dan mutasi sebelum menekan{' '}
+        <strong>Tandai Lunas</strong>. QRIS statis tidak memverifikasi pembayaran otomatis.
       </p>
 
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
@@ -133,6 +150,9 @@ export function CekPembayaranView() {
                         ? `Dikirim ${formatTanggalJamWib(order.waktuUnggahBukti)}`
                         : formatTanggalJamWib(order.waktuDibuat)}
                     </p>
+                    <span className="mt-1 inline-flex rounded-full bg-orange-100 px-2.5 py-1 text-[11px] font-extrabold text-orange-800">
+                      MENUNGGU VERIFIKASI MANUAL
+                    </span>
                   </div>
 
                   <div className="text-right">
@@ -204,6 +224,11 @@ export function CekPembayaranView() {
                     <span>{errorText}</span>
                   </div>
                 )}
+                {order.paymentVerifiedAt && (
+                  <p className="mt-2 text-xs text-stone-500">
+                    Pemeriksaan terakhir: sesi pegawai {order.paymentVerifiedBy ?? '-'} · {formatTanggalJamWib(order.paymentVerifiedAt)} · {order.paymentVerificationResult}
+                  </p>
+                )}
               </div>
 
               {/* Aksi Konfirmasi / Tolak */}
@@ -245,10 +270,11 @@ export function CekPembayaranView() {
                       </button>
                       <button
                         type="button"
-                        onClick={() => handleRejectSubmit(order.id)}
+                        disabled={savingId === order.id}
+                        onClick={() => void handleRejectSubmit(order.id)}
                         className="flex h-11 flex-1 items-center justify-center rounded-xl bg-red-600 text-xs font-bold text-white hover:bg-red-700"
                       >
-                        Kirim Penolakan
+                        {savingId === order.id ? 'Menyimpan...' : 'Kirim Penolakan'}
                       </button>
                     </div>
                   </div>
@@ -256,6 +282,7 @@ export function CekPembayaranView() {
                   <div className="flex gap-2.5">
                     <button
                       type="button"
+                      disabled={savingId === order.id}
                       onClick={() => {
                         setRejectingId(order.id);
                         setRejectReason('');
@@ -268,11 +295,12 @@ export function CekPembayaranView() {
 
                     <button
                       type="button"
-                      onClick={() => handleConfirm(order)}
-                      className="inline-flex h-12 flex-[2] items-center justify-center gap-1.5 rounded-xl bg-emerald-600 px-4 text-sm font-bold text-white transition-colors hover:bg-emerald-700"
+                      disabled={savingId === order.id}
+                      onClick={() => void handleConfirm(order)}
+                      className="inline-flex h-12 flex-[2] items-center justify-center gap-1.5 rounded-xl bg-emerald-600 px-4 text-sm font-bold text-white transition-colors hover:bg-emerald-700 disabled:cursor-wait disabled:opacity-60"
                     >
                       <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
-                      <span>Pembayaran Sesuai</span>
+                      <span>{savingId === order.id ? 'Menyimpan...' : 'Tandai Lunas'}</span>
                     </button>
                   </div>
                 )}

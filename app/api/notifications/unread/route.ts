@@ -1,8 +1,9 @@
-import { and, count, eq, gt, or } from 'drizzle-orm';
+import { and, count, eq, gt } from 'drizzle-orm';
 import { NextRequest, NextResponse } from 'next/server';
 import { auth } from '@/auth';
 import { db } from '@/lib/db';
 import { chatConversations, chatMessages, orders } from '@/lib/db/schema';
+import { normalisasiStatusBayar } from '@/lib/payment-status';
 import { STAFF_COOKIE_NAME, verifyToken } from '@/lib/staff-session';
 
 export const dynamic = 'force-dynamic';
@@ -16,7 +17,7 @@ export async function GET(req: NextRequest) {
         return NextResponse.json({ error: 'Akses pegawai diperlukan.' }, { status: 401 });
       }
 
-      const [[chatResult], [orderResult]] = await Promise.all([
+      const [[chatResult], orderRows] = await Promise.all([
         db
           .select({ chat: count() })
           .from(chatMessages)
@@ -31,23 +32,24 @@ export async function GET(req: NextRequest) {
             )
           ),
         db
-          .select({ pesanan: count() })
+          .select({
+            statusBayar: orders.statusBayar,
+            batasBayar: orders.batasBayar,
+            sumber: orders.sumber,
+          })
           .from(orders)
-          .where(
-            and(
-              eq(orders.statusPesanan, 'Baru'),
-              or(
-                eq(orders.statusBayar, 'Lunas'),
-                eq(orders.sumber, 'Prasmanan')
-              )
-            )
-          ),
+          .where(eq(orders.statusPesanan, 'Baru')),
       ]);
+      const newOrderCount = orderRows.filter(
+        (order) =>
+          order.sumber === 'Prasmanan' ||
+          normalisasiStatusBayar(order) === 'lunas'
+      ).length;
 
       return NextResponse.json(
         {
           chat: chatResult?.chat ?? 0,
-          pesanan: orderResult?.pesanan ?? 0,
+          pesanan: newOrderCount,
         },
         { headers: { 'Cache-Control': 'no-store' } }
       );

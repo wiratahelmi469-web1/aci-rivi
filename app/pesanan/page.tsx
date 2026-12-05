@@ -9,7 +9,7 @@ import { CustomerHeader } from '@/components/CustomerHeader';
 import { ErrorRetryCard, OrderListSkeleton } from '@/components/Skeletons';
 import { LokasiAmbil } from '@/components/LokasiAmbil';
 import { ToppingImage } from '@/components/ToppingImage';
-import { getCustomerOrders, subscribeDataChanges } from '@/lib/storage';
+import { isBelumLunas, normalisasiStatusBayar, PAYMENT_STATUS_META } from '@/lib/payment-status';
 import { formatRupiah, formatTanggalJamWib } from '@/lib/time';
 import type { Order } from '@/lib/types';
 
@@ -23,38 +23,25 @@ const TONE_CLASS: Record<Tone, string> = {
 };
 
 function getStatus(order: Order): { label: string; tone: Tone; step: number } {
-  switch (order.statusBayar) {
-    case 'Menunggu Pembayaran':
-      return { label: 'Menunggu pembayaran', tone: 'wait', step: 0 };
-    case 'Menunggu Konfirmasi':
-      return { label: 'Dicek pegawai', tone: 'wait', step: 1 };
-    case 'Ditolak':
-      return { label: 'Bukti ditolak', tone: 'bad', step: 0 };
-    case 'Kedaluwarsa':
-      return { label: 'Kedaluwarsa', tone: 'bad', step: 0 };
-    default:
-      if (order.statusPesanan === 'Selesai')
-        return { label: 'Selesai', tone: 'done', step: 4 };
-      if (order.statusPesanan === 'Siap Diambil')
-        return { label: 'Siap diambil', tone: 'progress', step: 4 };
-      if (order.statusPesanan === 'Sedang Dibuat')
-        return { label: 'Sedang dibuat', tone: 'progress', step: 3 };
-      return { label: 'Pesanan diterima', tone: 'progress', step: 2 };
-  }
+  if (order.statusPesanan === 'Selesai')
+    return { label: 'Selesai', tone: 'done', step: 4 };
+  if (order.statusPesanan === 'Siap Diambil')
+    return { label: 'Siap diambil', tone: 'progress', step: 4 };
+  if (order.statusPesanan === 'Sedang Dibuat')
+    return { label: 'Sedang dibuat', tone: 'progress', step: 3 };
+  return { label: 'Pesanan diterima', tone: 'progress', step: 2 };
 }
 
 function isActive(order: Order): boolean {
-  const status = getStatus(order);
-  return (
-    status.tone === 'wait' ||
-    status.tone === 'progress' ||
-    order.statusBayar === 'Ditolak'
-  );
+  const status = normalisasiStatusBayar(order);
+  return status !== 'kedaluwarsa' &&
+    (isBelumLunas(status) || order.statusPesanan !== 'Selesai');
 }
 
 function actionHint(order: Order): string | null {
-  if (order.statusBayar === 'Menunggu Pembayaran') return 'Lanjut bayar';
-  if (order.statusBayar === 'Ditolak') return 'Unggah ulang bukti';
+  const status = normalisasiStatusBayar(order);
+  if (status === 'belum_dibayar') return 'Bayar Sekarang';
+  if (status === 'ditolak') return 'Unggah ulang bukti';
   return null;
 }
 
@@ -63,6 +50,15 @@ function StatusPill({ order }: { order: Order }) {
   return (
     <span className={`rounded-full px-2.5 py-0.5 text-xs font-bold ${TONE_CLASS[status.tone]}`}>
       {status.label}
+    </span>
+  );
+}
+
+function PaymentStatusPill({ order }: { order: Order }) {
+  const status = normalisasiStatusBayar(order);
+  return (
+    <span className={`rounded-full px-2.5 py-0.5 text-xs font-bold ${PAYMENT_STATUS_META[status].className}`}>
+      Pembayaran: {PAYMENT_STATUS_META[status].label}
     </span>
   );
 }
@@ -96,7 +92,10 @@ function ActiveOrderCard({ order }: { order: Order }) {
             ))}
           </div>
         </div>
-        <StatusPill order={order} />
+        <div className="flex flex-col items-end gap-1.5">
+          <StatusPill order={order} />
+          <PaymentStatusPill order={order} />
+        </div>
       </div>
 
       <div className="mt-5 grid grid-cols-4 gap-1.5" aria-hidden="true">
@@ -134,7 +133,10 @@ function HistoryOrderCard({ order }: { order: Order }) {
         <p className="text-xs text-stone-500">
           {formatTanggalJamWib(order.waktuDibuat)}
         </p>
-        <StatusPill order={order} />
+        <div className="flex flex-col items-end gap-1">
+          <StatusPill order={order} />
+          <PaymentStatusPill order={order} />
+        </div>
       </div>
 
       <div className="mt-3 flex items-end justify-between gap-3">
@@ -175,7 +177,7 @@ export default function PesananPage() {
   const [ordersLoading, setOrdersLoading] = useState(true);
   const [ordersError, setOrdersError] = useState(false);
 
-  const loadOrders = useCallback(() => {
+  const loadOrders = useCallback(async () => {
     if (!user) {
       setOrders([]);
       setOrdersLoading(false);
@@ -183,7 +185,10 @@ export default function PesananPage() {
     }
 
     try {
-      setOrders(getCustomerOrders(user.uid));
+      const response = await fetch('/api/orders', { cache: 'no-store' });
+      if (!response.ok) throw new Error('Gagal memuat pesanan.');
+      const data = (await response.json()) as Order[];
+      setOrders(data.filter((order) => order.uid === user.uid));
       setOrdersError(false);
     } catch {
       setOrdersError(true);
@@ -200,14 +205,17 @@ export default function PesananPage() {
 
   useEffect(() => {
     if (!authReady || !user) return;
-    const initTimer = window.setTimeout(loadOrders, 0);
-    const unsubscribe = subscribeDataChanges(loadOrders);
-    const interval = window.setInterval(loadOrders, 2500);
+    const initTimer = window.setTimeout(() => void loadOrders(), 0);
+    const poll = () => {
+      if (document.visibilityState === 'visible') void loadOrders();
+    };
+    const interval = window.setInterval(poll, 12_000);
+    document.addEventListener('visibilitychange', poll);
 
     return () => {
       window.clearTimeout(initTimer);
-      unsubscribe();
       window.clearInterval(interval);
+      document.removeEventListener('visibilitychange', poll);
     };
   }, [authReady, user, loadOrders]);
 

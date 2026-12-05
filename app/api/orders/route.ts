@@ -1,8 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { and, desc, eq, gte, inArray, lte, or, sql } from 'drizzle-orm';
+import { and, desc, eq, gte, inArray, lte, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { db } from '@/lib/db';
 import { orders, toppings } from '@/lib/db/schema';
+import { isBelumLunas, normalisasiStatusBayar } from '@/lib/payment-status';
 import { BATAS_BAYAR_MENIT, BATAS_JUMLAH_TOPPING } from '@/lib/constants';
 import {
   badCsrf,
@@ -29,6 +30,24 @@ export async function GET(req: NextRequest) {
 
   try {
     await expireOverdue();
+    const paymentFilter = req.nextUrl.searchParams.get('statusBayar');
+    const validPaymentFilters = [
+      'semua',
+      'belum_lunas',
+      'belum_dibayar',
+      'menunggu_verifikasi',
+      'lunas',
+      'ditolak',
+      'kedaluwarsa',
+    ];
+    if (paymentFilter && (!staff || !validPaymentFilters.includes(paymentFilter))) {
+      return fail(
+        staff ? 400 : 403,
+        staff ? 'Filter status pembayaran tidak valid.' : 'Akses pegawai diperlukan.',
+        'input_tidak_valid'
+      );
+    }
+
     const fromParam = req.nextUrl.searchParams.get('from');
     const toParam = req.nextUrl.searchParams.get('to');
     let rangeStart: Date | undefined;
@@ -57,8 +76,7 @@ export async function GET(req: NextRequest) {
       ? rangeStart && rangeEnd
         ? and(
             gte(orders.waktuDibuat, rangeStart),
-            lte(orders.waktuDibuat, rangeEnd),
-            or(eq(orders.statusBayar, 'Lunas'), eq(orders.sumber, 'Prasmanan'))
+            lte(orders.waktuDibuat, rangeEnd)
           )
         : undefined
       : eq(orders.uid, uid!);
@@ -68,11 +86,29 @@ export async function GET(req: NextRequest) {
       .where(conditions)
       .orderBy(desc(orders.waktuDibuat));
     const rows =
-      rangeStart && staff
+      staff && (rangeStart || paymentFilter)
         ? await query
         : await query.limit(staff ? 1000 : 100);
 
-    return NextResponse.json(rows.map(toOrder), {
+    const mappedOrders = rows.map((row) => toOrder(row, staff));
+    const rangeFilteredOrders =
+      staff && rangeStart
+        ? mappedOrders.filter(
+            (order) =>
+              normalisasiStatusBayar(order) === 'lunas' ||
+              order.sumber === 'Prasmanan'
+          )
+        : mappedOrders;
+    const responseOrders =
+      paymentFilter && paymentFilter !== 'semua'
+        ? rangeFilteredOrders.filter((order) => {
+            const status = normalisasiStatusBayar(order);
+            return paymentFilter === 'belum_lunas'
+              ? isBelumLunas(status)
+              : status === paymentFilter;
+          })
+        : rangeFilteredOrders;
+    return NextResponse.json(responseOrders, {
       headers: { 'Cache-Control': 'no-store' },
     });
   } catch (err) {
@@ -195,7 +231,7 @@ export async function POST(req: NextRequest) {
     totalHarga,
     catatan: d.catatan,
     waktuAmbil: prasmanan ? 'Langsung' : d.waktuAmbil!,
-    statusBayar: prasmanan ? 'Lunas' : 'Menunggu Pembayaran',
+    statusBayar: 'belum_dibayar',
     statusPesanan: 'Baru',
     batasBayar: prasmanan ? null : new Date(now.getTime() + BATAS_BAYAR_MENIT * 60_000),
   };
@@ -223,7 +259,7 @@ export async function POST(req: NextRequest) {
       await db.insert(orders).values(values);
     }
     const row = await loadOrder(id);
-    return NextResponse.json({ order: toOrder(row!) }, { status: 201 });
+    return NextResponse.json({ order: toOrder(row!, staff) }, { status: 201 });
   } catch (err) {
     console.error('orders POST error:', err instanceof Error ? err.message : err);
     return fail(500, 'Gagal menyimpan pesanan. Coba lagi.', 'input_tidak_valid');

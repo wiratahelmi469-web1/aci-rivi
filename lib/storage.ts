@@ -1,5 +1,6 @@
 import { DATA_CHANGED_EVENT, startToppingsSync } from './toppingsStore';
 import { getAllOrders, startOrdersSync } from './ordersStore';
+import { normalisasiStatusBayar } from './payment-status';
 import type { Order } from './types';
 
 export {
@@ -43,17 +44,15 @@ export function subscribeDataChanges(callback: () => void): () => void {
   };
 }
 
-/** Sisi pegawai hanya membaca order yang sudah Lunas atau sumber Prasmanan. */
+/** Pegawai dapat melihat semua pesanan; aksi proses tetap dikunci sampai lunas. */
 export function getStaffOrders(): Order[] {
-  return getAllOrders().filter(
-    (order) => order.statusBayar === 'Lunas' || order.sumber === 'Prasmanan'
-  );
+  return getAllOrders();
 }
 
 /** Pesanan menunggu konfirmasi pembayaran pegawai (/pegawai/pembayaran). */
 export function getPendingPaymentOrders(): Order[] {
   return getAllOrders()
-    .filter((order) => order.statusBayar === 'Menunggu Konfirmasi')
+    .filter((order) => normalisasiStatusBayar(order) === 'menunggu_verifikasi')
     .sort((a, b) => Date.parse(a.waktuDibuat) - Date.parse(b.waktuDibuat));
 }
 

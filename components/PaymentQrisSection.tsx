@@ -18,14 +18,11 @@ import {
   ajukanBuktiPembayaran,
   batalkanPesananPelanggan,
 } from '@/lib/payment';
-import {
-  getStoreSettings,
-  markOrderExpired,
-  subscribeDataChanges,
-} from '@/lib/storage';
+import { markOrderExpired } from '@/lib/storage';
+import { normalisasiStatusBayar } from '@/lib/payment-status';
 import { LokasiAmbil } from '@/components/LokasiAmbil';
 import { formatRupiah } from '@/lib/time';
-import type { Order } from '@/lib/types';
+import type { Order, StoreSettings } from '@/lib/types';
 
 interface PaymentQrisSectionProps {
   order: Order;
@@ -36,24 +33,41 @@ const TOTAL_DETIK = BATAS_BAYAR_MENIT * 60;
 export function PaymentQrisSection({ order }: PaymentQrisSectionProps) {
   const router = useRouter();
   const [qrisImage, setQrisImage] = useState<string | undefined>(undefined);
+  const [qrisLoading, setQrisLoading] = useState(true);
+  const [qrisError, setQrisError] = useState('');
   const [remainingSeconds, setRemainingSeconds] = useState<number>(TOTAL_DETIK);
   const [proofPreview, setProofPreview] = useState<string>('');
   const [uploadError, setUploadError] = useState<string>('');
+  const [submitted, setSubmitted] = useState(false);
   const [isCompressing, setIsCompressing] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [zoomQris, setZoomQris] = useState(false);
   const [confirmCancel, setConfirmCancel] = useState(false);
+  const paymentStatus = normalisasiStatusBayar(order);
 
   useEffect(() => {
-    const syncSettings = () => {
-      setQrisImage(getStoreSettings().qrisImage);
+    let active = true;
+    fetch('/api/settings/qris', { cache: 'no-store' })
+      .then(async (response) => {
+        if (!response.ok) throw new Error('Gagal memuat QRIS.');
+        return (await response.json()) as StoreSettings;
+      })
+      .then((settings) => {
+        if (active) setQrisImage(settings.qrisImage);
+      })
+      .catch(() => {
+        if (active) setQrisError('Gagal memuat QRIS. Coba muat ulang halaman.');
+      })
+      .finally(() => {
+        if (active) setQrisLoading(false);
+      });
+    return () => {
+      active = false;
     };
-    syncSettings();
-    return subscribeDataChanges(syncSettings);
   }, []);
 
   useEffect(() => {
-    if (order.statusBayar !== 'Menunggu Pembayaran' || !order.batasBayar) {
+    if (paymentStatus !== 'belum_dibayar' || !order.batasBayar) {
       return;
     }
 
@@ -70,7 +84,7 @@ export function PaymentQrisSection({ order }: PaymentQrisSectionProps) {
     tick();
     const timer = window.setInterval(tick, 1000);
     return () => window.clearInterval(timer);
-  }, [order.id, order.statusBayar, order.batasBayar]);
+  }, [order.id, order.batasBayar, paymentStatus]);
 
   useEffect(() => {
     if (!zoomQris) return;
@@ -93,6 +107,7 @@ export function PaymentQrisSection({ order }: PaymentQrisSectionProps) {
     if (!file) return;
 
     setUploadError('');
+    setSubmitted(false);
     setIsCompressing(true);
     try {
       const compressed = await compressPaymentProof(file);
@@ -120,6 +135,7 @@ export function PaymentQrisSection({ order }: PaymentQrisSectionProps) {
         setUploadError(res.pesan);
       } else {
         setProofPreview('');
+        setSubmitted(true);
       }
     } catch (err) {
       setUploadError(
@@ -137,8 +153,8 @@ export function PaymentQrisSection({ order }: PaymentQrisSectionProps) {
     router.push('/');
   };
 
-  const isRejected = order.statusBayar === 'Ditolak';
-  const isCounting = order.statusBayar === 'Menunggu Pembayaran';
+  const isRejected = paymentStatus === 'ditolak';
+  const isCounting = paymentStatus === 'belum_dibayar';
   const lowTime = remainingSeconds <= 120;
   const progress = Math.max(0, Math.min(100, (remainingSeconds / TOTAL_DETIK) * 100));
 
@@ -224,7 +240,11 @@ export function PaymentQrisSection({ order }: PaymentQrisSectionProps) {
         <h2 className="text-base font-bold text-stone-900">Scan QRIS</h2>
 
         <div className="mt-3 rounded-2xl bg-stone-50 p-4 text-center">
-          {qrisImage ? (
+          {qrisLoading ? (
+            <p className="py-8 text-sm font-semibold text-stone-600">Memuat gambar QRIS...</p>
+          ) : qrisError ? (
+            <p role="alert" className="py-8 text-sm font-semibold text-red-700">{qrisError}</p>
+          ) : qrisImage ? (
             <div className="space-y-3">
               <button
                 type="button"
@@ -260,7 +280,7 @@ export function PaymentQrisSection({ order }: PaymentQrisSectionProps) {
             <div className="py-8">
               <QrCode className="mx-auto h-10 w-10 text-stone-400" aria-hidden="true" />
               <p className="mt-2 text-sm font-semibold text-stone-700">
-                QRIS toko belum tersedia.
+                QRIS belum tersedia, hubungi pegawai
               </p>
               <p className="mt-1 text-xs text-stone-500">
                 Tanyakan ke kasir, atau muat ulang halaman ini beberapa saat lagi.
@@ -284,6 +304,9 @@ export function PaymentQrisSection({ order }: PaymentQrisSectionProps) {
             </li>
           ))}
         </ol>
+        <p className="mt-4 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm font-bold text-red-800">
+          Bayar tepat sebesar {formatRupiah(order.totalHarga)} untuk pesanan {order.nomorPesanan}.
+        </p>
       </section>
 
       {/* Bukti bayar */}
@@ -303,9 +326,9 @@ export function PaymentQrisSection({ order }: PaymentQrisSectionProps) {
           </span>
           <input
             type="file"
-            accept="image/*"
+            accept="image/jpeg,image/png,image/webp"
             onChange={handleFileChange}
-            disabled={isCompressing || isSubmitting}
+            disabled={(!qrisImage && !isRejected) || isCompressing || isSubmitting}
             className="sr-only"
           />
         </label>
@@ -327,6 +350,11 @@ export function PaymentQrisSection({ order }: PaymentQrisSectionProps) {
         {uploadError && (
           <p role="alert" className="mt-3 text-sm font-semibold text-red-600">
             {uploadError}
+          </p>
+        )}
+        {submitted && (
+          <p role="status" className="mt-3 rounded-xl bg-emerald-50 p-3 text-sm font-semibold text-emerald-800">
+            Bukti terkirim. Menunggu verifikasi manual pegawai.
           </p>
         )}
       </section>
@@ -375,13 +403,15 @@ export function PaymentQrisSection({ order }: PaymentQrisSectionProps) {
           </div>
           <button
             type="button"
-            disabled={!proofPreview || isCompressing || isSubmitting}
+            disabled={(!qrisImage && !isRejected) || !proofPreview || isCompressing || isSubmitting}
             onClick={handleSubmitProof}
             className="h-12 flex-1 rounded-2xl bg-red-600 px-5 text-base font-bold text-white transition-colors hover:bg-red-700 active:bg-red-800 disabled:cursor-not-allowed disabled:bg-stone-300 disabled:text-stone-500"
           >
             {isSubmitting
               ? 'Mengirim...'
-              : proofPreview
+              : !qrisImage && !isRejected
+                ? 'QRIS belum tersedia'
+                : proofPreview
                 ? 'Saya sudah bayar'
                 : 'Unggah bukti dulu'}
           </button>

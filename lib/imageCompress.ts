@@ -111,6 +111,12 @@ export async function compressToppingPhoto(file: File): Promise<string> {
 }
 
 export async function compressPaymentProof(file: File): Promise<string> {
+  if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
+    throw new Error('Gunakan foto JPG, PNG, atau WebP.');
+  }
+  if (file.size > 2 * 1024 * 1024) {
+    throw new Error('Ukuran foto maksimal 2 MB.');
+  }
   const res = await compressImageFile(file, {
     maxSide: 1000,
     maxBytes: 300 * 1024,

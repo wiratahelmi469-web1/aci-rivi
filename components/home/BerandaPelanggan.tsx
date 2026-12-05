@@ -8,6 +8,7 @@ import { ToppingImage } from '@/components/ToppingImage';
 import { JAM_BUKA, JAM_TUTUP } from '@/lib/constants';
 import { formatRupiah } from '@/lib/time';
 import { getFirstName } from '@/lib/validation';
+import { isBelumLunas, normalisasiStatusBayar } from '@/lib/payment-status';
 import type { Order } from '@/lib/types';
 import { PratinjauTopping, type ToppingPreview } from './PratinjauTopping';
 import { KartuPesananAktif, PesananAktifKosong, PesananAktifSkeleton } from './KartuPesananAktif';
@@ -26,14 +27,9 @@ interface BerandaPelangganProps {
 }
 
 function isActive(order: Order) {
-  if (
-    order.statusBayar === 'Menunggu Pembayaran' ||
-    order.statusBayar === 'Menunggu Konfirmasi' ||
-    order.statusBayar === 'Ditolak'
-  ) {
-    return true;
-  }
-  return order.statusBayar === 'Lunas' && order.statusPesanan !== 'Selesai';
+  const status = normalisasiStatusBayar(order);
+  return status !== 'kedaluwarsa' &&
+    (isBelumLunas(status) || order.statusPesanan !== 'Selesai');
 }
 
 function RingkasanBelanja({ activeOrder }: { activeOrder: Order | null }) {

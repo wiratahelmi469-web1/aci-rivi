@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { and, asc, desc, eq, gt, inArray, ne, or, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, gt, sql } from 'drizzle-orm';
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { auth } from '@/auth';
@@ -13,6 +13,7 @@ import { STAFF_COOKIE_NAME, verifyToken } from '@/lib/staff-session';
 import { db } from '@/lib/db';
 import { orders, toppings, users } from '@/lib/db/schema';
 import { orderCols, toOrder } from '@/lib/orders-server';
+import { isBelumLunas, normalisasiStatusBayar } from '@/lib/payment-status';
 import { getBestSellingToppings } from '@/lib/toppings-server';
 import { getToppingImageUrl } from '@/lib/topping-image';
 import { getStoreStatusWib } from '@/lib/time';
@@ -74,32 +75,21 @@ async function loadCustomerOrders(uid: string): Promise<{
   error: boolean;
 }> {
   try {
-    const activeStatus = or(
-      inArray(orders.statusBayar, [
-        'Menunggu Pembayaran',
-        'Menunggu Konfirmasi',
-        'Ditolak',
-      ]),
-      and(eq(orders.statusBayar, 'Lunas'), ne(orders.statusPesanan, 'Selesai'))
-    );
-    const [activeRows, recentRows] = await Promise.all([
-      db
-        .select(orderCols)
-        .from(orders)
-        .where(and(eq(orders.uid, uid), activeStatus))
-        .orderBy(desc(orders.waktuDibuat))
-        .limit(1),
-      db
-        .select(orderCols)
-        .from(orders)
-        .where(eq(orders.uid, uid))
-        .orderBy(desc(orders.waktuDibuat))
-        .limit(3),
-    ]);
+    const rows = await db
+      .select(orderCols)
+      .from(orders)
+      .where(eq(orders.uid, uid))
+      .orderBy(desc(orders.waktuDibuat));
+    const customerOrders = rows.map((row) => toOrder(row));
+    const active = customerOrders.find((order) => {
+      const status = normalisasiStatusBayar(order);
+      return status !== 'kedaluwarsa' &&
+        (isBelumLunas(status) || order.statusPesanan !== 'Selesai');
+    });
 
     return {
-      active: activeRows[0] ? toOrder(activeRows[0]) : null,
-      recent: recentRows.map(toOrder),
+      active: active ?? null,
+      recent: customerOrders.slice(0, 3),
       error: false,
     };
   } catch (error) {

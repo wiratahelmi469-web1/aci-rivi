@@ -1,11 +1,11 @@
 export type SumberPesanan = 'Online' | 'Prasmanan';
 
 export type StatusBayar =
-  | 'Menunggu Pembayaran'
-  | 'Menunggu Konfirmasi'
-  | 'Ditolak'
-  | 'Lunas'
-  | 'Kedaluwarsa';
+  | 'belum_dibayar'
+  | 'menunggu_verifikasi'
+  | 'lunas'
+  | 'ditolak'
+  | 'kedaluwarsa';
 
 export type StatusPesanan =
   | 'Baru'
@@ -49,6 +49,9 @@ export interface Order {
   buktiBayar?: string; // Data URL foto bukti bayar pelanggan
   waktuUnggahBukti?: string; // ISO string saat pelanggan mengirim bukti bayar
   alasanPenolakan?: string; // Alasan jika pegawai menolak bukti bayar
+  paymentVerifiedBy?: string;
+  paymentVerifiedAt?: string;
+  paymentVerificationResult?: string;
 }
 
 export type ChatSenderType = 'customer' | 'staff';

@@ -5,6 +5,7 @@ import { CheckCircle2 } from 'lucide-react';
 import { ErrorRetryCard, ToppingGridSkeleton } from '@/components/Skeletons';
 import { ToppingGrid } from '@/components/ToppingGrid';
 import { BATAS_JUMLAH_TOPPING } from '@/lib/constants';
+import { konfirmasiPembayaranPegawai } from '@/lib/payment';
 import {
   createPrasmananOrder,
   getToppings,
@@ -28,7 +29,10 @@ export function CatatLangsungView({
   const [quantities, setQuantities] = useState<Record<string, number>>({});
   const [nama, setNama] = useState('');
   const [catatan, setCatatan] = useState('');
+  const [savedPaymentChoice, setSavedPaymentChoice] = useState<'lunas' | 'belum_dibayar'>('belum_dibayar');
+  const [isSaving, setIsSaving] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
+  const [paymentMessage, setPaymentMessage] = useState('');
   const [namaError, setNamaError] = useState('');
   const [savedOrder, setSavedOrder] = useState<Order | null>(null);
 
@@ -88,6 +92,7 @@ export function CatatLangsungView({
 
   const handleSimpan = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isSaving) return;
     let hasError = false;
 
     if (!nama.trim()) {
@@ -106,24 +111,64 @@ export function CatatLangsungView({
 
     if (hasError) return;
 
-    const result = await createPrasmananOrder({
-      nama,
-      catatan,
-      daftarTopping: selectedToppings.map((t) => ({
-        id: t.id,
-        nama: t.nama,
-        imageUrl: t.imageUrl,
-        harga: t.harga,
-        quantity: quantities[t.id],
-      })),
-    });
+    setIsSaving(true);
+    try {
+      const result = await createPrasmananOrder({
+        nama,
+        catatan,
+        daftarTopping: selectedToppings.map((t) => ({
+          id: t.id,
+          nama: t.nama,
+          imageUrl: t.imageUrl,
+          harga: t.harga,
+          quantity: quantities[t.id],
+        })),
+      });
 
-    if (!result.ok) {
-      setErrorMsg(result.error);
+      if (!result.ok) {
+        setErrorMsg(result.error);
+        return;
+      }
+
+      setSavedOrder(result.order);
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  const handleSavePaymentChoice = async () => {
+    if (!savedOrder || isSaving) return;
+    setErrorMsg('');
+    setPaymentMessage('');
+
+    if (savedPaymentChoice === 'belum_dibayar') {
+      setPaymentMessage('Status pembayaran disimpan sebagai belum dibayar.');
       return;
     }
 
-    setSavedOrder(result.order);
+    if (
+      !window.confirm(
+        `Tandai pesanan ${savedOrder.nomorPesanan} sebesar ${formatRupiah(savedOrder.totalHarga)} sebagai lunas?`
+      )
+    ) {
+      return;
+    }
+
+    setIsSaving(true);
+    try {
+      const result = await konfirmasiPembayaranPegawai(savedOrder.id);
+      if (!result.sukses) {
+        setErrorMsg(result.pesan);
+        return;
+      }
+      setSavedOrder(result.order);
+      setSavedPaymentChoice('lunas');
+      setPaymentMessage('Pembayaran berhasil ditandai lunas.');
+    } catch {
+      setErrorMsg('Gagal menyimpan status pembayaran. Coba lagi.');
+    } finally {
+      setIsSaving(false);
+    }
   };
 
   const resetForm = () => {
@@ -131,7 +176,9 @@ export function CatatLangsungView({
     setQuantities({});
     setNama('');
     setCatatan('');
+    setSavedPaymentChoice('belum_dibayar');
     setErrorMsg('');
+    setPaymentMessage('');
     setNamaError('');
   };
 
@@ -157,7 +204,65 @@ export function CatatLangsungView({
           <p className="mt-2 text-sm font-semibold text-stone-900">
             {savedOrder.nama} · {formatRupiah(savedOrder.totalHarga)}
           </p>
+          <p className={`mt-3 inline-flex rounded-full px-3 py-1 text-xs font-extrabold ${
+            savedOrder.statusBayar === 'lunas'
+              ? 'bg-emerald-100 text-emerald-800'
+              : 'bg-red-100 text-red-800'
+          }`}>
+            Pembayaran: {savedOrder.statusBayar === 'lunas' ? 'Lunas' : 'Belum dibayar'}
+          </p>
         </div>
+
+        {savedOrder.statusBayar === 'belum_dibayar' ? (
+          <fieldset className="mt-4 rounded-2xl border border-stone-200 p-4 text-left">
+            <legend className="px-1 text-sm font-bold text-stone-900">
+              Pilih status pembayaran
+            </legend>
+            <div className="mt-2 grid gap-2 sm:grid-cols-2">
+              {([
+                ['lunas', 'Lunas'],
+                ['belum_dibayar', 'Belum dibayar'],
+              ] as const).map(([value, label]) => (
+                <label
+                  key={value}
+                  className={`flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border px-3 text-sm font-semibold ${
+                    savedPaymentChoice === value
+                      ? 'border-red-400 bg-red-50 text-stone-900'
+                      : 'border-stone-200 text-stone-700'
+                  }`}
+                >
+                  <input
+                    type="radio"
+                    name="saved-payment-status"
+                    value={value}
+                    checked={savedPaymentChoice === value}
+                    onChange={() => setSavedPaymentChoice(value)}
+                    className="h-4 w-4 accent-red-600"
+                  />
+                  {label}
+                </label>
+              ))}
+            </div>
+            <button
+              type="button"
+              onClick={() => void handleSavePaymentChoice()}
+              disabled={isSaving}
+              className="mt-3 min-h-11 w-full rounded-xl bg-red-600 px-4 text-sm font-bold text-white hover:bg-red-700 disabled:cursor-wait disabled:opacity-60"
+            >
+              {isSaving ? 'Menyimpan...' : 'Simpan Status Pembayaran'}
+            </button>
+          </fieldset>
+        ) : null}
+        {errorMsg && (
+          <p role="alert" className="mt-3 rounded-xl border border-red-200 bg-red-50 p-3 text-sm font-semibold text-red-700">
+            {errorMsg}
+          </p>
+        )}
+        {paymentMessage && (
+          <p role="status" className="mt-3 rounded-xl bg-emerald-50 p-3 text-sm font-semibold text-emerald-800">
+            {paymentMessage}
+          </p>
+        )}
 
         <div className="mt-6 flex flex-col gap-3 sm:flex-row">
           <button
@@ -288,9 +393,10 @@ export function CatatLangsungView({
           </button>
           <button
             type="submit"
-            className="flex h-12 flex-1 items-center justify-center rounded-xl bg-red-600 px-8 text-sm font-bold text-white hover:bg-red-700 active:scale-[0.98] sm:flex-none"
+            disabled={isSaving}
+            className="flex h-12 flex-1 items-center justify-center rounded-xl bg-red-600 px-8 text-sm font-bold text-white hover:bg-red-700 active:scale-[0.98] disabled:cursor-wait disabled:opacity-60 sm:flex-none"
           >
-            Simpan
+            {isSaving ? 'Menyimpan...' : 'Simpan'}
           </button>
         </div>
       </div>

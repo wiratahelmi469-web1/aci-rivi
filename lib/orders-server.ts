@@ -4,6 +4,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { auth } from '@/auth';
 import { db } from '@/lib/db';
 import { orders } from '@/lib/db/schema';
+import { normalisasiStatusBayar } from '@/lib/payment-status';
 import { STAFF_COOKIE_NAME, verifyToken } from '@/lib/staff-session';
 import type { Order } from '@/lib/types';
 
@@ -34,7 +35,7 @@ export function fail(
   return NextResponse.json({ error, code, ...extra }, { status });
 }
 
-export function toOrder(r: OrderRow): Order {
+export function toOrder(r: OrderRow, includeVerification = false): Order {
   return {
     id: r.id,
     uid: r.uid ?? undefined,
@@ -49,7 +50,10 @@ export function toOrder(r: OrderRow): Order {
     totalHarga: r.totalHarga,
     catatan: r.catatan,
     waktuAmbil: r.waktuAmbil,
-    statusBayar: r.statusBayar as Order['statusBayar'],
+    statusBayar: normalisasiStatusBayar({
+      statusBayar: r.statusBayar,
+      batasBayar: r.batasBayar,
+    }),
     statusPesanan: r.statusPesanan as Order['statusPesanan'],
     waktuDibuat: r.waktuDibuat.toISOString(),
     batasBayar: r.batasBayar?.toISOString(),
@@ -59,6 +63,13 @@ export function toOrder(r: OrderRow): Order {
         : undefined,
     waktuUnggahBukti: r.waktuUnggahBukti?.toISOString(),
     alasanPenolakan: r.alasanPenolakan ?? undefined,
+    ...(includeVerification
+      ? {
+          paymentVerifiedBy: r.paymentVerifiedBy ?? undefined,
+          paymentVerifiedAt: r.paymentVerifiedAt?.toISOString(),
+          paymentVerificationResult: r.paymentVerificationResult ?? undefined,
+        }
+      : {}),
   };
 }
 
@@ -71,10 +82,10 @@ export async function loadOrder(id: string) {
 export async function expireOverdue() {
   await db
     .update(orders)
-    .set({ statusBayar: 'Kedaluwarsa' })
+    .set({ statusBayar: 'kedaluwarsa' })
     .where(
       and(
-        eq(orders.statusBayar, 'Menunggu Pembayaran'),
+        eq(orders.statusBayar, 'belum_dibayar'),
         lt(orders.batasBayar, new Date())
       )
     );

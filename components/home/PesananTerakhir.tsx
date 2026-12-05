@@ -4,6 +4,7 @@ import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { Clock3, RotateCcw } from 'lucide-react';
 import { formatRupiah, formatTanggalJamWib } from '@/lib/time';
+import { normalisasiStatusBayar, PAYMENT_STATUS_META } from '@/lib/payment-status';
 import type { Order } from '@/lib/types';
 
 interface PesananTerakhirProps {
@@ -12,10 +13,8 @@ interface PesananTerakhirProps {
 }
 
 function statusLabel(order: Order) {
-  if (order.statusBayar === 'Menunggu Pembayaran') return 'Menunggu pembayaran';
-  if (order.statusBayar === 'Menunggu Konfirmasi') return 'Pembayaran dicek';
-  if (order.statusBayar === 'Ditolak') return 'Bukti ditolak';
-  if (order.statusBayar === 'Kedaluwarsa') return 'Kedaluwarsa';
+  const paymentStatus = normalisasiStatusBayar(order);
+  if (paymentStatus !== 'lunas') return PAYMENT_STATUS_META[paymentStatus].label;
   return order.statusPesanan;
 }
 
@@ -64,33 +63,36 @@ export function PesananTerakhir({ orders, isLoading }: PesananTerakhirProps) {
         </div>
       ) : (
         <ul className="grid gap-3 md:grid-cols-3">
-          {orders.map((order) => (
-            <li key={order.id} className="flex min-w-0 flex-col rounded-2xl border border-stone-200 bg-white p-4">
-              <div className="flex items-start justify-between gap-2">
-                <span className="font-mono text-base font-extrabold text-red-600 tabular-nums">
-                  {order.nomorPesanan}
-                </span>
-                <span className="rounded-full bg-stone-100 px-2 py-1 text-[10px] font-bold text-stone-700">
-                  {statusLabel(order)}
-                </span>
-              </div>
-              <p className="mt-2 flex items-center gap-1.5 text-xs text-stone-500">
-                <Clock3 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                {formatTanggalJamWib(order.waktuDibuat)}
-              </p>
-              <p className="mt-2 font-mono text-sm font-bold text-stone-900 tabular-nums">
-                {formatRupiah(order.totalHarga)}
-              </p>
-              <button
-                type="button"
-                onClick={() => pesanLagi(order)}
-                className="mt-4 inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-orange-200 bg-orange-50 px-3 text-sm font-bold text-red-700 transition hover:bg-orange-100"
-              >
-                <RotateCcw className="h-4 w-4" aria-hidden="true" />
-                Pesan Lagi
-              </button>
-            </li>
-          ))}
+          {orders.map((order) => {
+            const paymentStatus = normalisasiStatusBayar(order);
+            return (
+              <li key={order.id} className="flex min-w-0 flex-col rounded-2xl border border-stone-200 bg-white p-4">
+                <div className="flex items-start justify-between gap-2">
+                  <span className="font-mono text-base font-extrabold text-red-600 tabular-nums">
+                    {order.nomorPesanan}
+                  </span>
+                  <span className={`rounded-full px-2 py-1 text-[10px] font-bold ${paymentStatus === 'lunas' ? 'bg-stone-100 text-stone-700' : PAYMENT_STATUS_META[paymentStatus].className}`}>
+                    {statusLabel(order)}
+                  </span>
+                </div>
+                <p className="mt-2 flex items-center gap-1.5 text-xs text-stone-500">
+                  <Clock3 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                  {formatTanggalJamWib(order.waktuDibuat)}
+                </p>
+                <p className="mt-2 font-mono text-sm font-bold text-stone-900 tabular-nums">
+                  {formatRupiah(order.totalHarga)}
+                </p>
+                <button
+                  type="button"
+                  onClick={() => pesanLagi(order)}
+                  className="mt-4 inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-orange-200 bg-orange-50 px-3 text-sm font-bold text-red-700 transition hover:bg-orange-100"
+                >
+                  <RotateCcw className="h-4 w-4" aria-hidden="true" />
+                  Pesan Lagi
+                </button>
+              </li>
+            );
+          })}
         </ul>
       )}
     </section>

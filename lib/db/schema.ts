@@ -153,8 +153,33 @@ export const orders = pgTable(
     buktiVersion: bigint("bukti_version", { mode: "number" }).notNull().default(0),
     waktuUnggahBukti: timestamp("waktu_unggah_bukti", { withTimezone: true }),
     alasanPenolakan: text("alasan_penolakan"),
+    paymentVerifiedBy: text("payment_verified_by"),
+    paymentVerifiedAt: timestamp("payment_verified_at", { withTimezone: true }),
+    paymentVerificationResult: text("payment_verification_result"),
   },
   (t) => [uniqueIndex("orders_nomor_uq").on(t.nomor)]
+);
+
+export const orderPaymentVerifications = pgTable(
+  "order_payment_verifications",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    orderId: text("order_id")
+      .notNull()
+      .references(() => orders.id, { onDelete: "cascade" }),
+    staffSessionId: text("staff_session_id").notNull(),
+    result: text("result").notNull(),
+    reason: text("reason"),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+  },
+  (table) => [
+    index("order_payment_verifications_order_created_idx").on(
+      table.orderId,
+      table.createdAt
+    ),
+  ]
 );
 
 export const storeSettings = pgTable("store_settings", {

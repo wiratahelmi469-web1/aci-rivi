@@ -22,6 +22,7 @@ import {
   unlockAudio,
   wasConfirmedHere,
 } from '@/lib/staffAlerts';
+import { normalisasiStatusBayar } from '@/lib/payment-status';
 
 const REPEAT_MS = 60_000;
 
@@ -90,7 +91,7 @@ export function StaffNotifier() {
 
       const pending = getPendingPaymentOrders();
       const paid = getStaffOrders().filter(
-        (o) => o.sumber === 'Online' && o.statusBayar === 'Lunas'
+        (o) => o.sumber === 'Online' && normalisasiStatusBayar(o) === 'lunas'
       );
       pendingRef.current = pending.length;
       setPendingCount(pending.length);

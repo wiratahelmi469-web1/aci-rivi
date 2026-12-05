@@ -1,19 +1,24 @@
 import Link from 'next/link';
 import { ArrowUpRight, Clock3 } from 'lucide-react';
 import { ToppingImage } from '@/components/ToppingImage';
+import { normalisasiStatusBayar, PAYMENT_STATUS_META } from '@/lib/payment-status';
 import { formatRupiah } from '@/lib/time';
 import type { Order } from '@/lib/types';
 
 function statusLabel(order: Order) {
-  if (order.statusBayar === 'Menunggu Pembayaran') return 'Menunggu pembayaran';
-  if (order.statusBayar === 'Menunggu Konfirmasi') return 'Pembayaran dicek';
-  if (order.statusBayar === 'Ditolak') return 'Bukti pembayaran ditolak';
+  const paymentStatus = normalisasiStatusBayar(order);
+  if (paymentStatus !== 'lunas') return PAYMENT_STATUS_META[paymentStatus].label;
   if (order.statusPesanan === 'Siap Diambil') return 'Siap diambil';
   if (order.statusPesanan === 'Sedang Dibuat') return 'Sedang dibuat';
   return 'Pesanan diterima';
 }
 
 export function KartuPesananAktif({ order }: { order: Order }) {
+  const paymentStatus = normalisasiStatusBayar(order);
+  const statusClass =
+    paymentStatus === 'lunas'
+      ? 'bg-orange-50 text-orange-800'
+      : PAYMENT_STATUS_META[paymentStatus].className;
   return (
     <section aria-labelledby="pesanan-aktif" className="rounded-3xl border border-orange-200 bg-white p-4 shadow-xs sm:p-6">
       <div className="flex flex-wrap items-start justify-between gap-3">
@@ -23,7 +28,7 @@ export function KartuPesananAktif({ order }: { order: Order }) {
             {order.nomorPesanan}
           </h2>
         </div>
-        <span className="rounded-full bg-orange-50 px-3 py-1.5 text-xs font-bold text-orange-800">
+        <span className={`rounded-full px-3 py-1.5 text-xs font-bold ${statusClass}`}>
           {statusLabel(order)}
         </span>
       </div>
@@ -49,7 +54,7 @@ export function KartuPesananAktif({ order }: { order: Order }) {
         href={`/pesanan/${encodeURIComponent(order.id)}`}
         className="mt-5 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-red-600 px-4 text-sm font-bold text-white transition hover:bg-red-700 sm:w-auto"
       >
-        Lihat Detail
+        {paymentStatus === 'belum_dibayar' ? 'Bayar Sekarang' : 'Lihat Detail'}
         <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
       </Link>
     </section>

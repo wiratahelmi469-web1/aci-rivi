@@ -1,4 +1,5 @@
 import { DATA_CHANGED_EVENT, refreshToppings } from './toppingsStore';
+import { normalisasiStatusBayar } from './payment-status';
 import type { Order, OrderTopping, StatusPesanan, StoreSettings } from './types';
 
 export type HasilAksiPembayaran =
@@ -187,8 +188,9 @@ export async function confirmPayment(id: string): Promise<HasilAksiPembayaran> {
 // ---- Perubahan cepat (langsung terlihat, disimpan setelahnya) ----
 export function markOrderExpired(orderId: string): void {
   const o = orderCache.find((x) => x.id === orderId);
-  if (o && (o.statusBayar === 'Menunggu Pembayaran' || o.statusBayar === 'Ditolak')) {
-    patchLocal(orderId, { statusBayar: 'Kedaluwarsa' });
+  const paymentStatus = o ? normalisasiStatusBayar(o) : null;
+  if (o && (paymentStatus === 'belum_dibayar' || paymentStatus === 'ditolak')) {
+    patchLocal(orderId, { statusBayar: 'kedaluwarsa' });
   }
   void call(orderUrl(orderId), 'PATCH', { aksi: 'batal' });
 }

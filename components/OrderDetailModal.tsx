@@ -1,7 +1,9 @@
 'use client';
 
 import { MessageCircle, X } from 'lucide-react';
+import Link from 'next/link';
 import { ToppingImage } from '@/components/ToppingImage';
+import { normalisasiStatusBayar, PAYMENT_STATUS_META } from '@/lib/payment-status';
 import { formatRupiah, formatTanggalJamWib } from '@/lib/time';
 import type { Order } from '@/lib/types';
 
@@ -13,6 +15,7 @@ interface OrderDetailModalProps {
 export function OrderDetailModal({ order, onClose }: OrderDetailModalProps) {
   if (!order) return null;
 
+  const paymentStatus = normalisasiStatusBayar(order);
   const waHref = order.nomorWhatsApp
     ? `https://wa.me/${order.nomorWhatsApp.replace(/^0/, '62').replace(/\D/g, '')}`
     : '';
@@ -130,8 +133,28 @@ export function OrderDetailModal({ order, onClose }: OrderDetailModalProps) {
               {formatRupiah(order.totalHarga)}
             </span>
           </div>
+          <div className={`rounded-xl px-3 py-2 text-sm font-bold ${PAYMENT_STATUS_META[paymentStatus].className}`}>
+            Status pembayaran: {PAYMENT_STATUS_META[paymentStatus].label}
+          </div>
+          {paymentStatus === 'ditolak' && order.alasanPenolakan && (
+            <p className="text-sm font-semibold text-red-700">
+              Alasan penolakan: {order.alasanPenolakan}
+            </p>
+          )}
+          {order.paymentVerifiedAt && (
+            <p className="text-xs text-stone-500">
+              Diverifikasi sesi pegawai {order.paymentVerifiedBy ?? '-'} · {formatTanggalJamWib(order.paymentVerifiedAt)}
+            </p>
+          )}
         </div>
 
+        <Link
+          href={`/pegawai/struk/${encodeURIComponent(order.id)}`}
+          target="_blank"
+          className="mt-4 flex h-12 w-full items-center justify-center rounded-xl border border-stone-300 bg-white text-sm font-bold text-stone-800 hover:bg-stone-50"
+        >
+          Cetak Struk
+        </Link>
         <button
           type="button"
           onClick={onClose}

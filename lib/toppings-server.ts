@@ -28,7 +28,7 @@ export async function getBestSellingToppings(): Promise<BestSellingToppingRow[]>
     CROSS JOIN LATERAL jsonb_array_elements(orders.daftar_topping) AS topping(item)
     INNER JOIN toppings AS available_topping
       ON available_topping.id = item->>'id'
-    WHERE orders.status_bayar = 'Lunas'
+    WHERE orders.status_bayar = 'lunas'
       AND available_topping.tersedia = true
       AND available_topping.stok > 0
     GROUP BY available_topping.id

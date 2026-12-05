@@ -11,8 +11,8 @@ import { OrderStatusTracker } from '@/components/OrderStatusTracker';
 import { PaymentQrisSection } from '@/components/PaymentQrisSection';
 import { LokasiAmbil } from '@/components/LokasiAmbil';
 import { ErrorRetryCard, OrderDetailSkeleton } from '@/components/Skeletons';
-import { getOrderById, subscribeDataChanges } from '@/lib/storage';
 import { formatRupiah } from '@/lib/time';
+import { normalisasiStatusBayar } from '@/lib/payment-status';
 import type { Order } from '@/lib/types';
 
 function PesananDetailContent() {
@@ -31,17 +31,21 @@ function PesananDetailContent() {
     }
   }, [authReady, user, params.id, router]);
 
-  const syncOrder = useCallback(() => {
+  const syncOrder = useCallback(async () => {
     try {
-      const latest = getOrderById(params.id) ?? null;
+      const response = await fetch('/api/orders', { cache: 'no-store' });
+      if (!response.ok) throw new Error('Gagal memuat pesanan.');
+      const customerOrders = (await response.json()) as Order[];
+      const latest = customerOrders.find((item) => item.id === params.id) ?? null;
       if (latest) {
+        const status = normalisasiStatusBayar(latest);
         if (
-          prevStatusRef.current === 'Menunggu Konfirmasi' &&
-          latest.statusBayar === 'Lunas'
+          prevStatusRef.current === 'menunggu_verifikasi' &&
+          status === 'lunas'
         ) {
           setJustPaidBanner(true);
         }
-        prevStatusRef.current = latest.statusBayar;
+        prevStatusRef.current = status;
       }
       setOrder(latest);
       setLoadError(false);
@@ -52,14 +56,17 @@ function PesananDetailContent() {
 
   useEffect(() => {
     if (!authReady || !user) return;
-    const initTimer = window.setTimeout(syncOrder, 0);
-    const unsubscribe = subscribeDataChanges(syncOrder);
-    const interval = window.setInterval(syncOrder, 2000);
+    const initTimer = window.setTimeout(() => void syncOrder(), 0);
+    const poll = () => {
+      if (document.visibilityState === 'visible') void syncOrder();
+    };
+    const interval = window.setInterval(poll, 12_000);
+    document.addEventListener('visibilitychange', poll);
 
     return () => {
       window.clearTimeout(initTimer);
-      unsubscribe();
       window.clearInterval(interval);
+      document.removeEventListener('visibilitychange', poll);
     };
   }, [authReady, user, syncOrder]);
 
@@ -118,10 +125,10 @@ function PesananDetailContent() {
               Ke beranda
             </Link>
           </div>
-        ) : order.statusBayar === 'Menunggu Pembayaran' ||
-          order.statusBayar === 'Ditolak' ? (
+        ) : normalisasiStatusBayar(order) === 'belum_dibayar' ||
+          normalisasiStatusBayar(order) === 'ditolak' ? (
           <PaymentQrisSection order={order} />
-        ) : order.statusBayar === 'Menunggu Konfirmasi' ? (
+        ) : normalisasiStatusBayar(order) === 'menunggu_verifikasi' ? (
           <div className="space-y-5 lg:mx-auto lg:max-w-3xl">
             <div className="rounded-3xl border border-orange-200 bg-white p-6 text-center sm:p-8 lg:p-12">
               <span className="inline-flex items-center gap-2 rounded-full bg-orange-50 px-3.5 py-1.5 text-sm font-bold text-orange-800">
@@ -140,8 +147,8 @@ function PesananDetailContent() {
                 Pembayaran sedang dicek
               </h2>
               <p className="mx-auto mt-2 max-w-sm text-sm leading-relaxed text-stone-600">
-                Biasanya hanya beberapa menit. Halaman ini berubah sendiri setelah
-                pembayaran{' '}
+                Pegawai memeriksa mutasi secara manual; status tidak berubah otomatis
+                sampai pegawai mengonfirmasi pembayaran{' '}
                 <strong className="font-mono text-stone-900">
                   {formatRupiah(order.totalHarga)}
                 </strong>{' '}
@@ -174,7 +181,7 @@ function PesananDetailContent() {
             </div>
             <LokasiAmbil />
           </div>
-        ) : order.statusBayar === 'Kedaluwarsa' ? (
+        ) : normalisasiStatusBayar(order) === 'kedaluwarsa' ? (
           <div className="rounded-3xl border border-red-200 bg-white p-6 text-center sm:p-8 lg:mx-auto lg:max-w-3xl lg:p-12">
             <XCircle className="mx-auto h-12 w-12 text-red-500" aria-hidden="true" />
             <p className="mt-3 font-mono text-3xl font-bold text-stone-400 tabular-nums">
@@ -194,6 +201,11 @@ function PesananDetailContent() {
           </div>
         ) : (
           <div className="space-y-5 lg:grid lg:grid-cols-2 lg:items-start lg:gap-6 lg:space-y-0">
+            {normalisasiStatusBayar(order) === 'lunas' && (
+              <div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-4 text-sm font-bold text-emerald-800 lg:col-span-2">
+                Pembayaran lunas · status pesanan: {order.statusPesanan}
+              </div>
+            )}
             <OrderStatusTracker
               className="lg:col-span-2"
               order={order}

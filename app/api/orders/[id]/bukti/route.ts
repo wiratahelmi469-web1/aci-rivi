@@ -22,5 +22,5 @@ export async function GET(
   if (!row || (!staff && (!uid || row.uid !== uid))) {
     return new Response(null, { status: 404 });
   }
-  return imageResponse(row.bukti, 'private, max-age=31536000, immutable');
+  return imageResponse(row.bukti, 'private, no-store');
 }
