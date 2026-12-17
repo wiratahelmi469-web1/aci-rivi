@@ -4,7 +4,15 @@ import { z } from 'zod';
 import { db } from '@/lib/db';
 import { orders, toppings } from '@/lib/db/schema';
 import { normalisasiStatusBayar } from '@/lib/payment-status';
-import { badCsrf, expireOverdue, fail, getActor, loadOrder, toOrder } from '@/lib/orders-server';
+import {
+  attachCurrentToppingImages,
+  badCsrf,
+  expireOverdue,
+  fail,
+  getActor,
+  loadOrder,
+  toOrder,
+} from '@/lib/orders-server';
 import { getStaffSessionId, STAFF_COOKIE_NAME } from '@/lib/staff-session';
 
 export const dynamic = 'force-dynamic';
@@ -97,8 +105,11 @@ export async function PATCH(
       statusBayar: row.statusBayar,
       batasBayar: row.batasBayar,
     });
-    const done = async () =>
-      NextResponse.json({ order: toOrder((await loadOrder(id))!, staff) });
+    const done = async () => {
+      const updatedOrder = toOrder((await loadOrder(id))!, staff);
+      const [order] = await attachCurrentToppingImages([updatedOrder]);
+      return NextResponse.json({ order });
+    };
 
     switch (b.aksi) {
       case 'bukti': {

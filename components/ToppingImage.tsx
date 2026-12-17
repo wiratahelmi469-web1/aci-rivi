@@ -40,6 +40,7 @@ export function ToppingImage({
           fill
           sizes={sizes}
           priority={priority}
+          unoptimized={safeSrc.startsWith('/api/toppings/')}
           onError={() => setFailedSrc(safeSrc)}
           className="object-cover"
         />

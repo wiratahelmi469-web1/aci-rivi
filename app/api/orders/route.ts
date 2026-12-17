@@ -7,6 +7,7 @@ import { isBelumLunas, normalisasiStatusBayar } from '@/lib/payment-status';
 import { BATAS_BAYAR_MENIT, BATAS_JUMLAH_TOPPING } from '@/lib/constants';
 import {
   badCsrf,
+  attachCurrentToppingImages,
   expireOverdue,
   fail,
   getActor,
@@ -90,7 +91,9 @@ export async function GET(req: NextRequest) {
         ? await query
         : await query.limit(staff ? 1000 : 100);
 
-    const mappedOrders = rows.map((row) => toOrder(row, staff));
+    const mappedOrders = await attachCurrentToppingImages(
+      rows.map((row) => toOrder(row, staff))
+    );
     const rangeFilteredOrders =
       staff && rangeStart
         ? mappedOrders.filter(

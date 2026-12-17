@@ -1,11 +1,12 @@
 import { randomUUID } from 'node:crypto';
-import { and, eq, getTableColumns, lt } from 'drizzle-orm';
+import { and, eq, getTableColumns, inArray, lt, sql } from 'drizzle-orm';
 import { NextRequest, NextResponse } from 'next/server';
 import { auth } from '@/auth';
 import { db } from '@/lib/db';
-import { orders } from '@/lib/db/schema';
+import { orders, toppings } from '@/lib/db/schema';
 import { normalisasiStatusBayar } from '@/lib/payment-status';
 import { STAFF_COOKIE_NAME, verifyToken } from '@/lib/staff-session';
+import { getToppingImageUrl } from '@/lib/topping-image';
 import type { Order } from '@/lib/types';
 
 // Kolom daftar pesanan: tanpa isi foto bukti bayar (berat)
@@ -71,6 +72,47 @@ export function toOrder(r: OrderRow, includeVerification = false): Order {
         }
       : {}),
   };
+}
+
+export async function attachCurrentToppingImages(
+  mappedOrders: Order[]
+): Promise<Order[]> {
+  const toppingIds = [
+    ...new Set(
+      mappedOrders.flatMap((order) =>
+        order.daftarTopping.map((item) => item.id)
+      )
+    ),
+  ];
+  if (toppingIds.length === 0) return mappedOrders;
+
+  const currentToppings = await db
+    .select({
+      id: toppings.id,
+      imageUrl: toppings.imageUrl,
+      hasFoto: sql<boolean>`${toppings.foto} IS NOT NULL`,
+      fotoVersion: toppings.fotoVersion,
+    })
+    .from(toppings)
+    .where(inArray(toppings.id, toppingIds));
+
+  const imageUrls = new Map(
+    currentToppings.map((topping) => [
+      topping.id,
+      topping.imageUrl ??
+        (topping.hasFoto
+          ? getToppingImageUrl(topping.id, topping.fotoVersion)
+          : undefined),
+    ])
+  );
+
+  return mappedOrders.map((order) => ({
+    ...order,
+    daftarTopping: order.daftarTopping.map((item) => ({
+      ...item,
+      imageUrl: imageUrls.get(item.id),
+    })),
+  }));
 }
 
 export async function loadOrder(id: string) {
