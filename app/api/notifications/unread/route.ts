@@ -42,8 +42,10 @@ export async function GET(req: NextRequest) {
       ]);
       const newOrderCount = orderRows.filter(
         (order) =>
-          order.sumber === 'Prasmanan' ||
-          normalisasiStatusBayar(order) === 'lunas'
+          normalisasiStatusBayar(order) !== 'kedaluwarsa' &&
+          normalisasiStatusBayar(order) !== 'ditolak' &&
+          (order.sumber === 'Prasmanan' ||
+            normalisasiStatusBayar(order) === 'lunas')
       ).length;
 
       return NextResponse.json(

@@ -21,11 +21,15 @@ import { isBelumLunas, normalisasiStatusBayar, PAYMENT_STATUS_META } from '@/lib
 import { formatRupiah, formatTanggalJamWib, getPickupSortMinutes } from '@/lib/time';
 import type { Order, StatusBayar, StatusPesanan } from '@/lib/types';
 
-const STATUS_TABS: StatusPesanan[] = [
+type OrderTab = StatusPesanan | 'Kedaluwarsa' | 'Ditolak';
+
+const STATUS_TABS: OrderTab[] = [
   'Baru',
   'Sedang Dibuat',
   'Siap Diambil',
   'Selesai',
+  'Kedaluwarsa',
+  'Ditolak',
 ];
 
 const NEXT_STATUS_ACTION: Record<
@@ -37,7 +41,10 @@ const NEXT_STATUS_ACTION: Record<
   'Siap Diambil': { label: 'Selesai', next: 'Selesai' },
 };
 
-type PaymentFilter = StatusBayar | 'belum_lunas' | 'semua';
+type PaymentFilter =
+  | Exclude<StatusBayar, 'kedaluwarsa' | 'ditolak'>
+  | 'belum_lunas'
+  | 'semua';
 
 const PAYMENT_FILTERS: Array<{ value: PaymentFilter; label: string }> = [
   { value: 'semua', label: 'Semua pembayaran' },
@@ -45,15 +52,13 @@ const PAYMENT_FILTERS: Array<{ value: PaymentFilter; label: string }> = [
   { value: 'belum_dibayar', label: 'Belum dibayar' },
   { value: 'menunggu_verifikasi', label: 'Menunggu verifikasi' },
   { value: 'lunas', label: 'Lunas' },
-  { value: 'ditolak', label: 'Ditolak' },
-  { value: 'kedaluwarsa', label: 'Kedaluwarsa' },
 ];
 
 export function PesananMasukView() {
   const [orders, setOrders] = useState<Order[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);
-  const [activeTab, setActiveTab] = useState<StatusPesanan>('Baru');
+  const [activeTab, setActiveTab] = useState<OrderTab>('Baru');
   const [paymentFilter, setPaymentFilter] = useState<PaymentFilter>('semua');
   const [selectedOrder, setSelectedOrder] = useState<Order | null>(null);
   const [proofOrder, setProofOrder] = useState<Order | null>(null);
@@ -74,6 +79,8 @@ export function PesananMasukView() {
           .filter(
             (o) =>
               o.statusPesanan === 'Baru' &&
+              normalisasiStatusBayar(o) !== 'kedaluwarsa' &&
+              normalisasiStatusBayar(o) !== 'ditolak' &&
               (normalisasiStatusBayar(o) === 'lunas' || o.sumber === 'Prasmanan')
           )
           .map((o) => o.id)
@@ -112,21 +119,36 @@ export function PesananMasukView() {
   }, [sync]);
 
   const counts = useMemo(() => {
-    const map: Record<StatusPesanan, number> = {
+    const map: Record<OrderTab, number> = {
       Baru: 0,
       'Sedang Dibuat': 0,
       'Siap Diambil': 0,
       Selesai: 0,
+      Kedaluwarsa: 0,
+      Ditolak: 0,
     };
     for (const o of orders) {
-      map[o.statusPesanan] += 1;
+      const paymentStatus = normalisasiStatusBayar(o);
+      if (paymentStatus === 'kedaluwarsa') {
+        map.Kedaluwarsa += 1;
+      } else if (paymentStatus === 'ditolak') {
+        map.Ditolak += 1;
+      } else {
+        map[o.statusPesanan] += 1;
+      }
     }
     return map;
   }, [orders]);
 
   const filteredOrders = useMemo(() => {
     return orders
-      .filter((o) => o.statusPesanan === activeTab)
+      .filter((o) =>
+        activeTab === 'Kedaluwarsa' || activeTab === 'Ditolak'
+          ? normalisasiStatusBayar(o) ===
+            (activeTab === 'Kedaluwarsa' ? 'kedaluwarsa' : 'ditolak')
+          : o.statusPesanan === activeTab &&
+            !['kedaluwarsa', 'ditolak'].includes(normalisasiStatusBayar(o))
+      )
       .filter((o) => {
         const status = normalisasiStatusBayar(o);
         if (paymentFilter === 'semua') return true;
@@ -134,7 +156,11 @@ export function PesananMasukView() {
         return status === paymentFilter;
       })
       .sort((a, b) => {
-        if (activeTab === 'Selesai') {
+        if (
+          activeTab === 'Selesai' ||
+          activeTab === 'Kedaluwarsa' ||
+          activeTab === 'Ditolak'
+        ) {
           return Date.parse(b.waktuDibuat) - Date.parse(a.waktuDibuat);
         }
         const diff = getPickupSortMinutes(a) - getPickupSortMinutes(b);
@@ -217,7 +243,7 @@ export function PesananMasukView() {
   return (
     <div className="space-y-5">
       {/* Tab Filter Status */}
-      <div className="grid grid-cols-2 gap-2 rounded-2xl bg-stone-200/70 p-1.5 sm:grid-cols-4">
+      <div className="grid grid-cols-2 gap-2 rounded-2xl bg-stone-200/70 p-1.5 sm:grid-cols-3 lg:grid-cols-6">
         {STATUS_TABS.map((tab) => {
           const isActive = activeTab === tab;
           return (
@@ -288,8 +314,10 @@ export function PesananMasukView() {
               order.sumber !== 'Prasmanan' &&
               (paymentStatus === 'belum_dibayar' ||
                 paymentStatus === 'menunggu_verifikasi');
+            const excludedFromProcessing =
+              paymentStatus === 'kedaluwarsa' || paymentStatus === 'ditolak';
             const action =
-              order.statusPesanan !== 'Selesai'
+              !excludedFromProcessing && order.statusPesanan !== 'Selesai'
                 ? NEXT_STATUS_ACTION[order.statusPesanan]
                 : null;
             const isRejecting = rejectingId === order.id;
@@ -309,7 +337,7 @@ export function PesananMasukView() {
                   }
                 }}
                 className={`flex cursor-pointer flex-col justify-between rounded-3xl border bg-white p-5 transition-colors hover:border-orange-300 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600 ${
-                  order.statusPesanan === 'Baru'
+                  order.statusPesanan === 'Baru' && !excludedFromProcessing
                     ? 'border-red-300'
                     : 'border-stone-200'
                 }`}
@@ -321,7 +349,8 @@ export function PesananMasukView() {
                         <span className="font-mono text-2xl font-bold text-red-600 tabular-nums">
                           {order.nomorPesanan}
                         </span>
-                        {order.statusPesanan === 'Baru' && (
+                        {order.statusPesanan === 'Baru' &&
+                          !excludedFromProcessing && (
                           <span className="rounded-md bg-red-600 px-2 py-0.5 text-[11px] font-bold tracking-wide text-white">
                             BARU
                           </span>

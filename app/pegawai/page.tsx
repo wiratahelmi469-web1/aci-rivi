@@ -12,7 +12,7 @@ import {
 } from 'lucide-react';
 import { NotificationBadge } from '@/components/NotificationBadge';
 import { useNotifications } from '@/components/NotificationProvider';
-import { StaffPasswordResetPanel } from '@/components/staff/StaffPasswordResetPanel';
+import { normalisasiStatusBayar } from '@/lib/payment-status';
 import {
   getPendingPaymentOrders,
   getStaffOrders,
@@ -28,7 +28,11 @@ export default function PegawaiHomePage() {
     const syncCounts = () => {
       const orders = getStaffOrders();
       setActiveOrderCount(
-        orders.filter((o) => o.statusPesanan !== 'Selesai').length
+        orders.filter(
+          (o) =>
+            o.statusPesanan !== 'Selesai' &&
+            !['kedaluwarsa', 'ditolak'].includes(normalisasiStatusBayar(o))
+        ).length
       );
       setPendingPaymentCount(getPendingPaymentOrders().length);
     };
@@ -173,7 +177,6 @@ export default function PegawaiHomePage() {
           </div>
         </Link>
       </div>
-      <StaffPasswordResetPanel />
     </div>
   );
 }

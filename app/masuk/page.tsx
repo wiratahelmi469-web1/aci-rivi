@@ -402,9 +402,8 @@ function MasukContent() {
                   </button>
                   {showResetHelp && (
                     <p className="mt-2 text-sm leading-relaxed text-stone-600">
-                      Jika email tidak masuk, hubungi pegawai Aci Rivi melalui
-                      kanal resmi toko dan minta tautan reset. Pegawai dapat
-                      membuat tautan sekali pakai dari menu bantuan reset.
+                      Jika email tidak masuk, periksa folder spam atau pastikan
+                      alamat email akun yang kamu masukkan sudah benar.
                     </p>
                   )}
                 </div>

@@ -51,26 +51,6 @@ export const passwordResetRateLimits = pgTable(
   ]
 );
 
-export const passwordResetAudit = pgTable(
-  "password_reset_audit",
-  {
-    id: uuid("id").defaultRandom().primaryKey(),
-    targetUserId: uuid("target_user_id")
-      .notNull()
-      .references(() => users.id, { onDelete: "cascade" }),
-    staffSessionId: text("staff_session_id").notNull(),
-    createdAt: timestamp("created_at", { withTimezone: true })
-      .defaultNow()
-      .notNull(),
-  },
-  (table) => [
-    index("password_reset_audit_target_created_idx").on(
-      table.targetUserId,
-      table.createdAt
-    ),
-  ]
-);
-
 export const chatConversations = pgTable("chat_conversations", {
   id: uuid("id").defaultRandom().primaryKey(),
   customerId: uuid("customer_id")
