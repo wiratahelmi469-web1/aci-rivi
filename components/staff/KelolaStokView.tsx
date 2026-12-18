@@ -1,7 +1,15 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import { ImagePlus, Minus, Plus, Trash2, X } from 'lucide-react';
+import {
+  AlertCircle,
+  CheckCircle2,
+  ImagePlus,
+  Minus,
+  Plus,
+  Trash2,
+  X,
+} from 'lucide-react';
 import { ErrorRetryCard, ToppingGridSkeleton } from '@/components/Skeletons';
 import { ToppingImage } from '@/components/ToppingImage';
 import { compressToppingPhoto } from '@/lib/imageCompress';
@@ -24,6 +32,11 @@ export function KelolaStokView() {
   const [photoErrors, setPhotoErrors] = useState<Record<string, string>>({});
   const [photoPreviews, setPhotoPreviews] = useState<Record<string, string>>({});
   const [uploadingId, setUploadingId] = useState<string | null>(null);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [deleteNotice, setDeleteNotice] = useState<{
+    type: 'success' | 'error';
+    message: string;
+  } | null>(null);
 
   // Form tambah topping
   const [namaBaru, setNamaBaru] = useState('');
@@ -53,6 +66,29 @@ export function KelolaStokView() {
       unsub();
     };
   }, [sync]);
+
+  useEffect(() => {
+    if (!deleteNotice) return;
+    const timer = window.setTimeout(() => setDeleteNotice(null), 5000);
+    return () => window.clearTimeout(timer);
+  }, [deleteNotice]);
+
+  const handleDeleteTopping = async (toppingId: string) => {
+    setDeletingId(toppingId);
+    const result = await deleteTopping(toppingId);
+    setDeletingId(null);
+    setConfirmDeleteId(null);
+    setDeleteNotice(
+      result.ok
+        ? { type: 'success', message: 'Topping berhasil dihapus.' }
+        : {
+            type: 'error',
+            message: result.error
+              ? `Topping gagal dihapus: ${result.error}`
+              : 'Topping gagal dihapus.',
+          }
+    );
+  };
 
   const handleUploadNewPhoto = async (
     e: React.ChangeEvent<HTMLInputElement>
@@ -162,6 +198,31 @@ export function KelolaStokView() {
 
   return (
     <div className="space-y-5">
+      {deleteNotice && (
+        <div
+          role={deleteNotice.type === 'error' ? 'alert' : 'status'}
+          className={`fixed right-4 top-4 z-50 flex max-w-[calc(100vw-2rem)] items-start gap-3 rounded-2xl border px-4 py-3 shadow-lg ${
+            deleteNotice.type === 'success'
+              ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
+              : 'border-red-200 bg-red-50 text-red-800'
+          }`}
+        >
+          {deleteNotice.type === 'success' ? (
+            <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0" aria-hidden="true" />
+          ) : (
+            <AlertCircle className="mt-0.5 h-5 w-5 shrink-0" aria-hidden="true" />
+          )}
+          <p className="text-sm font-semibold">{deleteNotice.message}</p>
+          <button
+            type="button"
+            onClick={() => setDeleteNotice(null)}
+            aria-label="Tutup notifikasi"
+            className="ml-1 rounded-md p-0.5 hover:bg-black/5"
+          >
+            <X className="h-4 w-4" aria-hidden="true" />
+          </button>
+        </div>
+      )}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="text-lg font-bold text-stone-900">
@@ -524,13 +585,11 @@ export function KelolaStokView() {
                       </span>
                       <button
                         type="button"
-                        onClick={() => {
-                          deleteTopping(topping.id);
-                          setConfirmDeleteId(null);
-                        }}
-                        className="min-h-[36px] rounded-lg bg-red-600 px-3 py-1 text-xs font-bold text-white hover:bg-red-700"
+                        onClick={() => void handleDeleteTopping(topping.id)}
+                        disabled={deletingId === topping.id}
+                        className="min-h-[36px] rounded-lg bg-red-600 px-3 py-1 text-xs font-bold text-white hover:bg-red-700 disabled:cursor-wait disabled:opacity-60"
                       >
-                        Ya, Hapus
+                        {deletingId === topping.id ? 'Menghapus...' : 'Ya, Hapus'}
                       </button>
                       <button
                         type="button"
